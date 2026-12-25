@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orion — Luau execution, without the noise.</title>
+  <meta name="description" content="Orion is an open-source Luau executor for Windows 10 & 11: native C++ VM hooks, closures & cross-VM actors, Drawing with HLSL shaders, a frosted in-game overlay with Remote Spy and Explorer, and a built-in MCP server.">
+  <meta name="theme-color" content="#090a0e">
+  <meta property="og:title" content="Orion — Luau execution, without the noise.">
+  <meta property="og:description" content="Native C++ Luau execution, Drawing with custom HLSL shaders, cross-VM actors, frosted in-game overlay with Remote Spy, and a built-in MCP server. Free & open-source.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/orion-icon.png">
+  <link rel="icon" type="image/png" href="assets/img/orion-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand" aria-label="Orion home">
+        <img src="assets/img/orion-mark.png" alt="" class="brand-mark-img">
+        <span>Orion</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="#workspace">Workspace</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#setup">Setup</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a href="#" data-discord class="icon-btn hide-md" title="Discord community" aria-label="Discord">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+        </a>
+        <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="icon-btn hide-md" title="GitHub organization" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        </a>
+        <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg>
+          Download
+        </a>
+        <button class="nav-toggle" aria-label="Menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M3.46447 20.5355C4.92893 22 7.28595 22 12 22C16.714 22 19.0711 22 20.5355 20.5355C22 19.0711 22 16.714 22 12C22 7.28595 22 4.92893 20.5355 3.46447C19.0711 2 16.714 2 12 2C7.28595 2 4.92893 2 3.46447 3.46447C2 4.92893 2 7.28595 2 12C2 16.714 2 19.0711 3.46447 20.5355ZM18.75 16C18.75 16.4142 18.4142 16.75 18 16.75H6C5.58579 16.75 5.25 16.4142 5.25 16C5.25 15.5858 5.58579 15.25 6 15.25H18C18.4142 15.25 18.75 15.5858 18.75 16ZM18 12.75C18.4142 12.75 18.75 12.4142 18.75 12C18.75 11.5858 18.4142 11.25 18 11.25H6C5.58579 11.25 5.25 11.5858 5.25 12C5.25 12.4142 5.58579 12.75 6 12.75H18ZM18.75 8C18.75 8.41421 18.4142 8.75 18 8.75H6C5.58579 8.75 5.25 8.41421 5.25 8C5.25 7.58579 5.58579 7.25 6 7.25H18C18.4142 7.25 18.75 7.58579 18.75 8Z" clip-rule="evenodd"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu">
+    <a class="m-link" href="#workspace">Workspace</a>
+    <a class="m-link" href="#features">Features</a>
+    <a class="m-link" href="#setup">Setup</a>
+    <a class="m-link" href="docs.html">Docs</a>
+    <a class="m-link" href="changelog.html">Changelog</a>
+    <div class="m-actions">
+      <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" class="btn btn-primary">Download</a>
+      <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="btn btn-secondary">GitHub</a>
+    </div>
+  </div>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <a href="changelog.html" class="announce-pill">
+          <span class="pill-dot"></span>
+          <span class="pill-tag">New</span>
+          <span class="pill-sep">·</span>
+          <span>Frosted overlay, C++ Remote Spy &amp; MCP bridge</span>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M15.8351 11.6296L9.20467 5.1999C8.79094 4.79869 8 5.04189 8 5.5703L8 18.4297C8 18.9581 8.79094 19.2013 9.20467 18.8001L15.8351 12.3704C16.055 12.1573 16.0549 11.8427 15.8351 11.6296Z"/></svg>
+        </a>
+        <h1>Luau execution,<br>without the noise.</h1>
+        <p class="hero-sub">Native C++ VM hooks, closures and cross-VM actors, Drawing with custom HLSL shaders, a frosted in-game overlay with Remote Spy and Explorer — plus a built-in MCP server. Free, open-source, and out of your way.</p>
+        <div class="hero-ctas">
+          <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg>
+            Download for Windows
+          </a>
+          <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+            Star on GitHub
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span>Windows 10 / 11 · x64</span><i></i>
+          <span>Free &amp; open-source · GPL-3.0</span><i></i>
+          <span>Native C++ Luau runtime</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOWCASE -->
+    <section class="showcase-section" id="workspace">
+      <div class="container">
+        <div class="showcase-tabs-wrap reveal">
+          <div class="showcase-tabs" role="tablist" aria-label="Product screenshots">
+            <button class="showcase-tab active" role="tab" aria-selected="true" data-pane="pane-editor">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M8 17C5.17157 17 3.75736 17 2.87868 16.1213C2.30938 15.552 2.10893 14.7579 2.03835 13.5H21.9616C21.8911 14.7579 21.6906 15.552 21.1213 16.1213C20.2426 17 18.8284 17 16 17H12.75V21H16C16.4142 21 16.75 21.3358 16.75 21.75C16.75 22.1642 16.4142 22.5 16 22.5H8C7.58579 22.5 7.25 22.1642 7.25 21.75C7.25 21.3358 7.58579 21 8 21H11.25V17H8Z"/><path fill="currentColor" d="M10 2H14C17.7712 2 19.6569 2 20.8284 3.17157C22 4.34315 22 6.22876 22 10V11C22 11.5516 22 12.0494 21.9935 12.5H2.00652C2 12.0494 2 11.5516 2 11V10C2 6.22876 2 4.34315 3.17157 3.17157C4.34315 2 6.22876 2 10 2Z"/></svg>
+              Desktop App
+            </button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-pane="pane-scripts">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M11.5 2C16.7467 2 21 6.25329 21 11.5C21 13.8541 20.1417 16.0064 18.7236 17.666C18.7315 17.6732 18.7404 17.6799 18.748 17.6875L22.5303 21.4697C22.8228 21.7626 22.8228 22.2384 22.5303 22.5312C22.2375 22.8236 21.7625 22.8237 21.4697 22.5312L17.6875 18.748C17.6797 18.7403 17.6724 18.7317 17.665 18.7236C16.0055 20.1414 13.8538 21 11.5 21C6.25329 21 2 16.7467 2 11.5C2 6.25329 6.25329 2 11.5 2Z"/></svg>
+              ScriptBlox Hub
+            </button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-pane="pane-overlay">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M3.46447 3.46447C2 4.92893 2 7.28595 2 12C2 16.714 2 19.0711 3.46447 20.5355C4.92893 22 7.28595 22 12 22C16.714 22 19.0711 22 20.5355 20.5355C22 19.0711 22 16.714 22 12C22 7.28595 22 4.92893 20.5355 3.46447C19.0711 2 16.714 2 12 2C7.28595 2 4.92893 2 3.46447 3.46447ZM6.42385 9.51988C6.68903 9.20167 7.16195 9.15868 7.48016 9.42385L7.75658 9.6542C8.36153 10.1583 8.87653 10.5874 9.23295 10.9821C9.61151 11.4013 9.90694 11.8834 9.90694 12.5C9.90694 13.1166 9.61151 13.5987 9.23295 14.0179C8.87653 14.4126 8.36153 14.8418 7.75658 15.3458L7.48016 15.5762C7.16195 15.8414 6.68903 15.7984 6.42385 15.4802C6.15868 15.1619 6.20167 14.689 6.51988 14.4239L6.75428 14.2285C7.41285 13.6797 7.84348 13.3185 8.11968 13.0126C8.38196 12.7222 8.40694 12.586 8.40694 12.5C8.40694 12.414 8.38196 12.2779 8.11968 11.9874C7.84348 11.6815 7.41285 11.3203 6.75429 10.7715L6.51988 10.5762C6.20167 10.311 6.15868 9.83809 6.42385 9.51988ZM17.75 15C17.75 15.4142 17.4142 15.75 17 15.75H12C11.5858 15.75 11.25 15.4142 11.25 15C11.25 14.5858 11.5858 14.25 12 14.25H17C17.4142 14.25 17.75 14.5858 17.75 15Z" clip-rule="evenodd"/></svg>
+              In-Game Console
+            </button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-pane="pane-spy">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM13.3584 6.93033C12.604 6.72817 11.8458 6.70116 11.1255 6.82338C10.7171 6.89267 10.3299 6.61779 10.2606 6.20941C10.1913 5.80103 10.4662 5.41381 10.8745 5.34452C11.8033 5.18693 12.7796 5.22232 13.7466 5.48144C17.3467 6.44608 19.4832 10.1465 18.5186 13.7466C17.5539 17.3467 13.8535 19.4832 10.2534 18.5186C6.65325 17.5539 4.51679 13.8535 5.48144 10.2534C5.67232 9.54098 5.97096 8.8846 6.35561 8.29795C6.80849 7.60723 7.71251 7.56491 8.27405 8.01941L12.4718 11.417C12.7938 11.6776 12.8436 12.1499 12.583 12.4718C12.3224 12.7938 11.8501 12.8436 11.5282 12.583L7.48915 9.31389C7.2486 9.7184 7.0586 10.1629 6.93033 10.6416C6.1801 13.4415 7.84168 16.3194 10.6416 17.0697C13.4415 17.8199 16.3194 16.1583 17.0697 13.3584C17.8199 10.5585 16.1583 7.68056 13.3584 6.93033Z" clip-rule="evenodd"/></svg>
+              Remote Spy
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-shell reveal">
+          <div class="preview-glow"></div>
+          <div class="preview-inner">
+            <div class="preview-pane active" id="pane-editor" role="tabpanel">
+              <img class="preview-shot" src="assets/img/ui-editor.webp" width="1800" height="1221" alt="Real Orion desktop app screenshot showing the script editor and output panel">
+            </div>
+            <div class="preview-pane" id="pane-scripts" role="tabpanel">
+              <img class="preview-shot" src="assets/img/ui-scripts.webp" loading="lazy" width="1800" height="1221" alt="Real Orion desktop UI screenshot showing the built-in ScriptBlox hub">
+            </div>
+            <div class="preview-pane" id="pane-overlay" role="tabpanel">
+              <img class="preview-shot" src="assets/img/ui-console.webp" loading="lazy" width="1800" height="1125" alt="Native Dear ImGui render of the Orion in-game Console overlay with live log rows and level filters">
+            </div>
+            <div class="preview-pane" id="pane-spy" role="tabpanel">
+              <img class="preview-shot" src="assets/img/ui-remotespy.webp" loading="lazy" width="1800" height="1125" alt="Native Dear ImGui render of the Orion in-game Remote Spy view with captured remote calls and generated hook code">
+            </div>
+          </div>
+        </div>
+        <p class="showcase-caption" style="text-align:center;margin-top:16px">Real captures: screenshots of the Orion desktop app plus native Dear ImGui renders of the in-game overlay (Console and Remote Spy views). Press <span class="mono" style="color:#b8becb">Insert</span> in-game to toggle the overlay.</p>
+      </div>
+    </section>
+
+    <!-- METRICS -->
+    <div class="metrics-strip">
+      <div class="container">
+        <div class="metrics-grid">
+          <div class="metric-cell"><div class="metric-val">Identity <span>8</span></div><div class="metric-lbl">Full thread &amp; Proto capabilities</div></div>
+          <div class="metric-cell"><div class="metric-val">Native <span>C++</span></div><div class="metric-lbl">Hooks the VM directly, not a wrapper</div></div>
+          <div class="metric-cell"><div class="metric-val">12 <span>themes</span></div><div class="metric-lbl">Frosted in-game overlay presets</div></div>
+          <div class="metric-cell"><div class="metric-val">GPL-3.0</div><div class="metric-lbl">Free &amp; open-source · UI, module, emulator</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BENTO FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head center reveal">
+          <div class="eyebrow"><i></i>Built different</div>
+          <h2>What actually sets Orion apart.</h2>
+          <p>No filler. These are the parts other executors leave out or gate behind — implemented natively, documented, and working out of the box.</p>
+        </div>
+
+        <div class="bento">
+          <!-- Remote Spy + Explorer -->
+          <div class="bcard span-3 reveal">
+            <div class="bcard-body">
+              <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 4C16.1819 4 19.0285 6.49933 20.7256 8.7041C21.5755 9.80824 22 10.3607 22 12C22 13.6393 21.5755 14.1918 20.7256 15.2959C19.0285 17.5007 16.1819 20 12 20C7.81811 20 4.97149 17.5007 3.27441 15.2959C2.42453 14.1918 2 13.6393 2 12C2 10.3607 2.42453 9.80824 3.27441 8.7041C4.97149 6.49933 7.81811 4 12 4ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" clip-rule="evenodd"/></svg></div>
+              <h3>Remote Spy &amp; Explorer</h3>
+              <p>A native C++ watcher records every remote call with method, arguments and origin. Filter by direction or remote, block or ignore individual remotes, export to HTML, or turn any call into a ready-to-run hook. Remote Spy stays off until you enable it. Explorer scans the DataModel in resumable chunks (25,000-node cap, 15s auto-refresh) with editable reflected Properties.</p>
+            </div>
+            <div class="bcard-visual">
+              <div class="mini-code" style="font-size:11px">
+                <div class="mini-code-bar"><span>Remote Spy · Live hook</span><span style="color:#6ee7b7">capturing</span></div>
+                <pre style="padding:10px 12px"><span style="color:#6ee7b7">OUT</span>  FireServer    "Enemy_42", 25        <span style="color:#58617a">Local</span>
+<span style="color:#7aa2f7">IN</span>   FireClient    player, "hit", 25     <span style="color:#58617a">Server</span>
+<span style="color:#6ee7b7">OUT</span>  FireServer    "Equip", "Blade"      <span style="color:#58617a">Local</span>
+<span style="color:#ff9e64">OUT</span>  InvokeServer  "Dash", Vector3.new()  <span style="color:#58617a">Local</span></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Drawing / Shaders / ImGui library -->
+          <div class="bcard span-3 reveal">
+            <div class="bcard-body">
+              <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M10 6V18C10 19.4001 10 20.1002 9.72752 20.635C9.48783 21.1054 9.10538 21.4878 8.63498 21.7275C8.1002 22 7.40013 22 6 22C4.59987 22 3.8998 22 3.36502 21.7275C2.89462 21.4878 2.51217 21.1054 2.27248 20.635C2 20.1002 2 19.4001 2 18V6C2 4.59987 2 3.8998 2.27248 3.36502C2.51217 2.89462 2.89462 2.51217 3.36502 2.27248C3.8998 2 4.59987 2 6 2C7.40013 2 8.1002 2 8.63498 2.27248C9.10538 2.51217 9.48783 2.89462 9.72752 3.36502C10 3.8998 10 4.59987 10 6ZM7 19.75C7.41421 19.75 7.75 19.4142 7.75 19C7.75 18.5858 7.41421 18.25 7 18.25H5C4.58579 18.25 4.25 18.5858 4.25 19C4.25 19.4142 4.58579 19.75 5 19.75H7Z" clip-rule="evenodd"/><path fill="currentColor" d="M19.0599 10.6144L13.2219 16.704C12.492 17.4653 12.1271 17.8459 11.8135 17.7199C11.5 17.5939 11.5 17.0666 11.5 16.0119L11.5 7.7738C11.5012 7.11381 11.7633 6.48107 12.2291 6.01357L13.2839 4.95882L13.7141 4.62987C14.7183 3.86212 15.2204 3.47825 15.7673 3.3603C16.2175 3.26322 16.6857 3.29236 17.1204 3.4445C17.6484 3.62934 18.099 4.0725 19.0003 4.95883C19.9999 5.95839 20.4997 6.45818 20.685 7.03056C20.843 7.51871 20.847 8.04366 20.6964 8.53417C20.5199 9.10931 20.0332 9.61101 19.0599 10.6144Z"/><path fill="currentColor" d="M12.7897 22H17.8994C19.2995 22 19.9996 22 20.5344 21.7275C21.0048 21.4878 21.3872 21.1054 21.6269 20.635C21.8994 20.1002 21.8994 19.4001 21.8994 18C21.8994 16.5999 21.8994 15.8998 21.6269 15.365C21.3872 14.8946 21.0048 14.5122 20.5344 14.2725C19.9996 14 19.2995 14 17.8994 14H17.6797L11.878 19.798C11.636 20.0399 11.5 20.3391 11.5 20.6813C11.5 21.3936 12.0774 22 12.7897 22Z"/></svg></div>
+              <h3>Drawing, HLSL Shaders &amp; Lua ImGui</h3>
+              <p>Drawing and per-frame DrawingImmediate paint callbacks, custom TTF/OTF fonts via DrawFont.Register, and real HLSL Shader objects compiled with D3DCompile in a dedicated D3D11 pass. Scripts can also open their own tracked ImGui windows with chained builders and safe destroy.</p>
+            </div>
+            <div class="bcard-visual">
+              <div class="mini-code">
+                <div class="mini-code-bar"><span>overlay.luau</span><span style="color:#6ee7b7">Drawing + HLSL + ImGui</span></div>
+                <pre data-lang="luau">local shader = Drawing.new("Shader")
+shader.ShaderCode = [[ /* HLSL pixel pass */ ]]
+
+DrawingImmediate.GetPaint(10):Connect(function(p)
+    p:Circle(center, 64, accent, 1.5)
+end)
+
+local win = imgui.create("My Panel")</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Closures / actors -->
+          <div class="bcard span-2 reveal">
+            <div class="bcard-body">
+              <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M14.1814 4.27556C14.5815 4.38277 14.819 4.79402 14.7117 5.19412L10.7381 20.0238C10.6309 20.4239 10.2197 20.6614 9.81958 20.5542C9.41948 20.447 9.18204 20.0357 9.28925 19.6356L13.2629 4.80589C13.3701 4.40579 13.7813 4.16835 14.1814 4.27556Z"/><path fill="currentColor" d="M16.443 7.32787C16.7201 7.01999 17.1943 6.99503 17.5022 7.27212L19.2397 8.83586C19.976 9.49853 20.5868 10.0482 21.0063 10.5468C21.4473 11.071 21.7608 11.6343 21.7608 12.3296C21.7608 13.0249 21.4473 13.5881 21.0063 14.1124C20.5868 14.611 19.976 15.1607 19.2397 15.8233L17.5022 17.3871C17.1943 17.6642 16.7201 17.6392 16.443 17.3313C16.1659 17.0234 16.1909 16.5492 16.4988 16.2721L18.1952 14.7453C18.9831 14.0362 19.5143 13.5558 19.8584 13.1468C20.1887 12.7542 20.2608 12.525 20.2608 12.3296C20.2608 12.1342 20.1887 11.905 19.8584 11.5124C19.5143 11.1034 18.9831 10.623 18.1952 9.91389L16.4988 8.38706C16.1909 8.10997 16.1659 7.63575 16.443 7.32787Z"/><path fill="currentColor" d="M7.50226 8.38706C7.81015 8.10997 7.8351 7.63575 7.55801 7.32787C7.28092 7.01999 6.8067 6.99503 6.49882 7.27212L4.76133 8.83586C4.02499 9.49853 3.41418 10.0482 2.99477 10.5468C2.55374 11.071 2.24023 11.6343 2.24023 12.3296C2.24023 13.0249 2.55374 13.5881 2.99477 14.1124C3.41418 14.611 4.02497 15.1606 4.76131 15.8233L6.49882 17.3871C6.8067 17.6642 7.28092 17.6392 7.55801 17.3313C7.8351 17.0234 7.81015 16.5492 7.50226 16.2721L5.80579 14.7453C5.01792 14.0362 4.48672 13.5558 4.14262 13.1468C3.81237 12.7542 3.74023 12.525 3.74023 12.3296C3.74023 12.1342 3.81237 11.905 4.14262 11.5124C4.48672 11.1034 5.01792 10.623 5.80579 9.91389L7.50226 8.38706Z"/></svg></div>
+              <h3>Closures, Hooks &amp; Cross-VM Actors</h3>
+              <p>hookfunction, hookmetamethod, hookproto, newcclosure and clonefunction — plus run_on_actor, run_on_thread and LuaStateProxy to execute inside other VMs with shared events and comm channels.</p>
+            </div>
+            <div class="bcard-visual">
+              <div class="mini-code" style="font-size:11px">
+                <pre style="padding:10px 12px"><span class="tk-kw">local</span> old = <span class="tk-blt">hookmetamethod</span>(<span class="tk-blt">game</span>, <span class="tk-str">"__namecall"</span>, fn)
+<span class="tk-blt">run_on_actor</span>(actor, <span class="tk-str">"print(getthreadidentity())"</span>)
+LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute</span>(code)</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Decompiler / disassembler / perf -->
+          <div class="bcard span-2 reveal">
+            <div class="bcard-body">
+              <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M19.3517 7.61665L15.3929 4.05375C14.2651 3.03868 13.7012 2.53114 13.0092 2.26562L13 5.00011C13 7.35713 13 8.53564 13.7322 9.26787C14.4645 10.0001 15.643 10.0001 18 10.0001H21.5801C21.2175 9.29588 20.5684 8.71164 19.3517 7.61665Z"/><path fill="currentColor" fill-rule="evenodd" d="M10 22H14C17.7712 22 19.6569 22 20.8284 20.8284C22 19.6569 22 17.7712 22 14V13.5629C22 12.6901 22 12.0344 21.9574 11.5001H18L17.9051 11.5001C16.808 11.5002 15.8385 11.5003 15.0569 11.3952C14.2098 11.2813 13.3628 11.0198 12.6716 10.3285C11.9803 9.63726 11.7188 8.79028 11.6049 7.94316C11.4998 7.16164 11.4999 6.19207 11.5 5.09497L11.5092 2.26057C11.5095 2.17813 11.5166 2.09659 11.53 2.01666C11.1214 2 10.6358 2 10.0298 2C6.23869 2 4.34315 2 3.17157 3.17157C2 4.34315 2 6.22876 2 10V14C2 17.7712 2 19.6569 3.17157 20.8284C4.34315 22 6.22876 22 10 22ZM10.9697 15.4697C11.2626 15.1768 11.7374 15.1768 12.0303 15.4697L13.0303 16.4697C13.3232 16.7626 13.3232 17.2374 13.0303 17.5303L12.0303 18.5303C11.7374 18.8232 11.2626 18.8232 10.9697 18.5303C10.6768 18.2374 10.6768 17.7626 10.9697 17.4697L11.4393 17L10.9697 16.5303C10.6768 16.2374 10.6768 15.7626 10.9697 15.4697ZM10.7022 14.2633C10.8477 13.8755 10.6512 13.4432 10.2633 13.2978C9.8755 13.1523 9.44319 13.3488 9.29775 13.7367L7.79775 17.7367C7.65231 18.1245 7.84882 18.5568 8.23666 18.7022C8.6245 18.8477 9.05681 18.6512 9.20225 18.2633L10.7022 14.2633ZM7.53033 13.4697C7.82322 13.7626 7.82322 14.2374 7.53033 14.5303L7.06066 15L7.53033 15.4697C7.82322 15.7626 7.82322 16.2374 7.53033 16.5303C7.23744 16.8232 6.76256 16.8232 6.46967 16.5303L5.46967 15.5303C5.17678 15.2374 5.17678 14.7626 5.46967 14.4697L6.46967 13.4697C6.76256 13.1768 7.23744 13.1768 7.53033 13.4697Z" clip-rule="evenodd"/></svg></div>
+              <h3>Decompiler, Disassembler &amp; Profiler</h3>
+              <p>decompile() turns bytecode back into Luau with the bundled decompiler; disassemble() prints formatted bytecode with constants, line info and recursive mode. getperf() reports compile time, bytecode size, execution time, yields, memory and cache hits.</p>
+            </div>
+            <div class="bcard-visual">
+              <div class="hex-row" style="grid-template-columns:1fr;gap:8px;padding:12px 14px">
+                <div class="hex-out" style="font-family:var(--font-mono);font-size:10.5px;line-height:1.65">
+                  <span style="color:#58617a">-- decompile(script)</span><br>
+                  <span class="tk-kw">local</span> speed = <span class="tk-num">16</span><br>
+                  <span class="tk-kw">return</span> <span class="tk-kw">function</span>(dt) <span class="tk-kw">return</span> dt * speed <span class="tk-kw">end</span>
+                </div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:#7c8495;padding:0 2px">getperf() → compile 4.8ms · exec 2.1ms · yields 0 · hits 12</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Libraries + compat -->
+          <div class="bcard span-2 reveal">
+            <div class="bcard-body">
+              <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M9.18109 9.18109C9.2342 9.12798 9.32905 9.0623 9.63166 9.02161C9.95434 8.97823 10.3923 8.97675 11.0698 8.97675H12.9302C13.6077 8.97675 14.0457 8.97823 14.3684 9.02161C14.671 9.0623 14.7658 9.12798 14.8189 9.18109C14.872 9.2342 14.9377 9.32905 14.9784 9.63166C15.0218 9.95434 15.0233 10.3923 15.0233 11.0698V12.9302C15.0233 13.6077 15.0218 14.0457 14.9784 14.3684C14.9377 14.671 14.872 14.7658 14.8189 14.8189C14.7658 14.872 14.671 14.9377 14.3684 14.9784C14.0457 15.0218 13.6077 15.0233 12.9302 15.0233H11.0698C10.3923 15.0233 9.95434 15.0218 9.63166 14.9784C9.32905 14.9377 9.2342 14.872 9.18109 14.8189C9.12798 14.7658 9.0623 14.671 9.02161 14.3684C8.97823 14.0457 8.97675 13.6077 8.97675 12.9302V11.0698C8.97675 10.3923 8.97823 9.95434 9.02161 9.63166C9.0623 9.32905 9.12798 9.2342 9.18109 9.18109Z"/><path fill="currentColor" fill-rule="evenodd" d="M12 2C12.3853 2 12.6977 2.31236 12.6977 2.69767V5.48884C13.2084 5.48991 13.6717 5.49342 14.0932 5.50495L14.093 5.48837V2.69767C14.093 2.31236 14.4054 2 14.7907 2C15.176 2 15.4884 2.31236 15.4884 2.69767V5.48837C15.4884 5.52487 15.4856 5.56071 15.4802 5.5957C16.4162 5.71067 17.0648 5.94879 17.558 6.44198C18.0512 6.93517 18.2893 7.58381 18.4043 8.51984C18.4393 8.51443 18.4751 8.51163 18.5116 8.51163H21.3023C21.6876 8.51163 22 8.82399 22 9.2093C22 9.59462 21.6876 9.90698 21.3023 9.90698H18.5116L18.495 9.90678C18.5066 10.3283 18.5106 10.7916 18.5116 11.3023H21.3023C21.6876 11.3023 22 11.6147 22 12C22 12.3853 21.6876 12.6977 21.3023 12.6977L18.5112 12.6977C18.5101 13.2084 18.5066 13.6717 18.495 14.0932L18.5116 14.093H21.3023C21.6876 14.093 22 14.4054 22 14.7907C22 15.176 21.6876 15.4884 21.3023 15.4884H18.5116C18.4751 15.4884 18.4393 15.4856 18.4043 15.4802C18.2893 16.4162 18.0512 17.0648 17.558 17.558C17.0648 18.0512 16.4162 18.2893 15.4802 18.4043C15.4856 18.4393 15.4884 18.4751 15.4884 18.5116V21.3023C15.4884 21.6876 15.176 22 14.7907 22C14.4054 22 14.093 21.6876 14.093 21.3023V18.5116L14.0932 18.495C13.6717 18.5066 13.2084 18.5106 12.6977 18.5116V21.3023C12.6977 21.6876 12.3853 22 12 22C11.6147 22 11.3023 21.6876 11.3023 21.3023L11.3023 18.5112C10.7916 18.5101 10.3283 18.5066 9.90678 18.495L9.90698 18.5116V21.3023C9.90698 21.6876 9.59462 22 9.2093 22C8.82399 22 8.51163 21.6876 8.51163 21.3023V18.5116C8.51163 18.4751 8.51443 18.4393 8.51984 18.4043C7.58381 18.2893 6.93517 18.0512 6.44198 17.558C5.94879 17.0648 5.71067 16.4162 5.5957 15.4802C5.56071 15.4856 5.52487 15.4884 5.48837 15.4884H2.69767C2.31236 15.4884 2 15.176 2 14.7907C2 14.4054 2.31236 14.093 2.69767 14.093H5.48837L5.50495 14.0932C5.49342 13.6717 5.48944 13.2084 5.48837 12.6977H2.69767C2.31236 12.6977 2 12.3853 2 12C2 11.6147 2.31236 11.3023 2.69767 11.3023L5.48884 11.3023C5.48991 10.7916 5.49342 10.3283 5.50495 9.90678L5.48837 9.90698H2.69767C2.31236 9.90698 2 9.59462 2 9.2093C2 8.82399 2.31236 8.51163 2.69767 8.51163H5.48837C5.52487 8.51163 5.56071 8.51443 5.5957 8.51984C5.71067 7.58381 5.94879 6.93517 6.44198 6.44198C6.93517 5.94879 7.58381 5.71067 8.51984 5.5957C8.51443 5.56071 8.51163 5.52487 8.51163 5.48837V2.69767C8.51163 2.31236 8.82399 2 9.2093 2C9.59462 2 9.90698 2.31236 9.90698 2.69767V5.48837L9.90678 5.50495C10.3283 5.49342 10.7916 5.48944 11.3023 5.48837V2.69767C11.3023 2.31236 11.6147 2 12 2ZM11.0238 7.5814C10.4054 7.58136 9.87247 7.58133 9.44573 7.63871C8.98839 7.70019 8.55001 7.83885 8.19443 8.19443C7.83885 8.55001 7.70019 8.98839 7.63871 9.44573C7.58133 9.87247 7.58136 10.4054 7.5814 11.0238V12.9762C7.58136 13.5946 7.58133 14.1275 7.63871 14.5543C7.70019 15.0116 7.83885 15.45 8.19443 15.8056C8.55001 16.1612 8.98839 16.2998 9.44573 16.3613C9.87247 16.4187 10.4054 16.4186 11.0238 16.4186H12.9762C13.5946 16.4186 14.1275 16.4187 14.5543 16.3613C15.0116 16.2998 15.45 16.1612 15.8056 15.8056C16.1612 15.45 16.2998 15.0116 16.3613 14.5543C16.4187 14.1275 16.4186 13.5946 16.4186 12.9762V11.0238C16.4186 10.4054 16.4187 9.87247 16.3613 9.44573C16.2998 8.98839 16.1612 8.55001 15.8056 8.19443C15.45 7.83885 15.0116 7.70019 14.5543 7.63871C14.1275 7.58133 13.5947 7.58136 12.9762 7.5814H11.0238Z" clip-rule="evenodd"/></svg></div>
+              <h3>Executor Libraries &amp; Drop-in Compat</h3>
+              <p>oth hooks, opt-in raknet and net packet libraries (feature-gated off by default), full ImGui library, unified Signal = VoltSignal = PsmSignal = RealSignal, SHA3/BLAKE2B crypt, ordered json, Regex and LuaStateProxy — aligned with scripts written for Volt, Potassium, Real and supQ.</p>
+            </div>
+            <div class="bcard-visual">
+              <div class="mcp-pills" style="padding:2px 4px 14px;gap:6px">
+                <span class="api-tag">oth.hook</span>
+                <span class="api-tag">raknet.BitStream</span>
+                <span class="api-tag">net.on_send</span>
+                <span class="api-tag">Signal</span>
+                <span class="api-tag">LuaStateProxy</span>
+                <span class="api-tag">crypt.hash</span>
+                <span class="api-tag">Regex.new</span>
+                <span class="api-tag">run_on_thread</span>
+                <span class="api-tag">queue_on_teleport</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPOTLIGHTS -->
+    <section class="section" id="capabilities">
+      <div class="container">
+        <div class="spotlight reveal">
+          <div class="sp-copy">
+            <div class="eyebrow"><i></i>Native runtime</div>
+            <h3>Hooks the VM itself — not a wrapper around someone else's.</h3>
+            <p>Orion hooks the Roblox Luau VM (WHSJ vtable) and scheduler step callback directly in C++, validates the client build, remaps bytecode opcodes and runs scripts at identity 8 with full thread and Proto capabilities.</p>
+            <ul class="check-list">
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Auto-exec, teleport queue (<span class="mono" style="font-size:12.5px">queue_on_teleport</span>) and per-script perf counters via <span class="mono" style="font-size:12.5px">getperf()</span></li>
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Bytecode tooling: <span class="mono" style="font-size:12.5px">getscriptbytecode</span>, <span class="mono" style="font-size:12.5px">disassemble</span>, <span class="mono" style="font-size:12.5px">decompile</span></li>
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Cross-VM actors: <span class="mono" style="font-size:12.5px">run_on_actor</span>, <span class="mono" style="font-size:12.5px">LuaStateProxy</span> and comm channels</li>
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Native Drawing/ImGui pipeline with custom fonts and HLSL shaders</li>
+            </ul>
+            <a href="docs.html" class="text-link">Explore the API reference <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M4 11.25C3.58579 11.25 3.25 11.5858 3.25 12C3.25 12.4142 3.58579 12.75 4 12.75H13.25V18C13.25 18.3034 13.4327 18.5768 13.713 18.6929C13.9932 18.809 14.3158 18.7449 14.5303 18.5304L20.5303 12.5304C20.671 12.3897 20.75 12.1989 20.75 12C20.75 11.8011 20.671 11.6103 20.5303 11.4697L14.5303 5.46969C14.3158 5.25519 13.9932 5.19103 13.713 5.30711C13.4327 5.4232 13.25 5.69668 13.25 6.00002V11.25H4Z"/></svg></a>
+          </div>
+          <div class="sp-visual">
+            <div class="lib-grid">
+              <div class="lib-card"><div class="lib-h"><b>closures &amp; hooks</b><span class="pill-ok">native</span></div><p><span class="mono" style="font-size:11px">hookmetamethod</span>, <span class="mono" style="font-size:11px">hookproto</span>, <span class="mono" style="font-size:11px">clonefunction</span>, <span class="mono" style="font-size:11px">isexecutorclosure</span></p></div>
+              <div class="lib-card"><div class="lib-h"><b>signals</b><span class="pill-ok">native</span></div><p>Unified Signal / VoltSignal / RealSignal aliases with <span class="mono" style="font-size:11px">getconnections</span> &amp; <span class="mono" style="font-size:11px">replicatesignal</span>.</p></div>
+              <div class="lib-card"><div class="lib-h"><b>Drawing &amp; imgui</b><span class="pill-ok">D3D11</span></div><p>Z-ordered draw lists, per-frame paint callbacks, custom shaders, fonts and script-owned ImGui windows.</p></div>
+              <div class="lib-card"><div class="lib-h"><b>crypt &amp; encoding</b><span class="pill-ok">built-in</span></div><p>SHA3, BLAKE2B, HMAC, AES, base64, lz4/zstd compression and ordered JSON helpers.</p></div>
+              <div class="lib-card"><div class="lib-h"><b>filesystem &amp; http</b><span class="pill-ok">built-in</span></div><p>Async file I/O, workspace sandboxing, file dialogs, <span class="mono" style="font-size:11px">request()</span> and WebSockets.</p></div>
+              <div class="lib-card"><div class="lib-h"><b>opt-in packet libs</b><span style="font-size:10px;color:#fbbf24">off by default</span></div><p><span class="mono" style="font-size:11px">net</span> and <span class="mono" style="font-size:11px">raknet</span> packet access are feature-gated off by default to protect accounts.</p></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spotlight rev reveal">
+          <div class="sp-copy">
+            <div class="eyebrow"><i></i>AI-native workflow</div>
+            <h3>Let your AI assistant drive the client.</h3>
+            <p>Orion ships a built-in MCP server over Streamable HTTP with bearer-token auth and rate limiting. Claude can inspect instances, push scripts, read Output and profile execution directly.</p>
+            <ul class="check-list">
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>One-click <span class="mono" style="font-size:12.5px">claude mcp add</span> command from Settings</li>
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Bearer token auth, per-user ACL files and 120 req/s rate limit</li>
+              <li><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/></svg>Built-in <span class="mono" style="font-size:12.5px">get_api_manifest</span> so assistants know the exact runtime surface</li>
+            </ul>
+            <a href="docs.html#mcp" class="text-link">Set up the MCP server <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M4 11.25C3.58579 11.25 3.25 11.5858 3.25 12C3.25 12.4142 3.58579 12.75 4 12.75H13.25V18C13.25 18.3034 13.4327 18.5768 13.713 18.6929C13.9932 18.809 14.3158 18.7449 14.5303 18.5304L20.5303 12.5304C20.671 12.3897 20.75 12.1989 20.75 12C20.75 11.8011 20.671 11.6103 20.5303 11.4697L14.5303 5.46969C14.3158 5.25519 13.9932 5.19103 13.713 5.30711C13.4327 5.4232 13.25 5.69668 13.25 6.00002V11.25H4Z"/></svg></a>
+          </div>
+          <div class="sp-visual">
+            <div class="mcp-box">
+              <div class="mcp-term-head"><span>Windows Terminal · PowerShell</span><button class="copy-btn" data-copy="claude mcp add --transport http orion http://127.0.0.1:38210/mcp --header &quot;Authorization: Bearer &lt;token&gt;&quot;">Copy</button></div>
+              <div class="mcp-cmd" style="color:#d6dbe6"><span style="color:#34d399">PS</span> &gt; claude mcp add --transport http orion \</div>
+              <div class="mcp-cmd" style="padding-top:0;color:#9ece6a">&nbsp;&nbsp;http://127.0.0.1:38210/mcp --header "Authorization: Bearer ..."</div>
+              <div style="padding:0 12px 12px;font-family:var(--font-mono);font-size:11px;line-height:1.75;color:#8b93a5">
+                <div><span style="color:#34d399">✓</span> Connected to <span style="color:#e2e8f0">orion</span> (Streamable HTTP)</div>
+                <div style="color:#d6dbe6;margin-top:8px"><span style="color:#7aa2f7">❯</span> Find all FireServer remotes under ReplicatedStorage and log their arguments</div>
+                <div style="padding-left:16px;margin-top:4px">→ Calling <span style="color:#c4c0ff">get_api_manifest</span>()</div>
+                <div style="padding-left:16px">→ Executing <span style="color:#c4c0ff">scan_remotes.luau</span> on 2 instances…</div>
+                <div style="padding-left:16px;color:#9ece6a">✓ Found 17 remotes — saved to workspace/remotes.json</div>
+              </div>
+              <div class="mcp-pills">
+                <span class="api-tag">127.0.0.1:38210–38229</span>
+                <span class="api-tag">Off by default</span>
+                <span class="api-tag">256-entry audit ring</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETUP -->
+    <section class="section" id="setup">
+      <div class="container">
+        <div class="section-head center reveal">
+          <div class="eyebrow"><i></i>Zero manual setup</div>
+          <h2>Up and running in a minute.</h2>
+          <p>From a single <span class="mono" style="font-size:14px">OrionUI.exe</span> download to your first executed script in four steps.</p>
+        </div>
+        <div class="steps">
+          <div class="step-card reveal">
+            <div class="step-num">01</div>
+            <h3>Download OrionUI</h3>
+            <p>Grab <code>OrionUI.exe</code> from the latest GitHub release. Optional: verify the SHA-256 against <code>SHA256SUMS.txt</code>.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="step-num">02</div>
+            <h3>Run &amp; auto-install</h3>
+            <p>Close Roblox and open OrionUI. It downloads the Module and Emulator and installs them into your Roblox folder — no DLLs sit next to the app.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="step-num">03</div>
+            <h3>Launch Roblox</h3>
+            <p>Click <code>Launch</code> in the toolbar. The emulator patches and loads the module automatically. Stock files are backed up once.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="step-num">04</div>
+            <h3>Write &amp; execute</h3>
+            <p>Open a tab or pick a script from ScriptBlox and hit <code>Execute</code>. Press <code>Insert</code> in-game for the overlay.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head center reveal">
+          <div class="eyebrow"><i></i>FAQ</div>
+          <h2>Common questions.</h2>
+        </div>
+        <div class="faq-wrap reveal">
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">Is Orion free? <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" clip-rule="evenodd"/></svg></button>
+            <div class="faq-a"><div class="faq-a-inner">Yes. Orion is free and open-source under the GPL-3.0 license — the desktop UI, the native module and the emulator are all published on GitHub. There is no key system or paywall.</div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">What are the system requirements? <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" clip-rule="evenodd"/></svg></button>
+            <div class="faq-a"><div class="faq-a-inner">Windows 10 or Windows 11 (64-bit). The desktop app uses the Microsoft Edge WebView2 runtime, which ships with Windows 11 and is already present on most Windows 10 installs. No Python, Node or Visual C++ redistributable bundle is required to run the UI.</div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">Where does Orion install files? <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" clip-rule="evenodd"/></svg></button>
+            <div class="faq-a"><div class="faq-a-inner">OrionUI.exe runs standalone. The installer places <code>Module.dll</code> in <code>%LOCALAPPDATA%\Roblox\Versions\Orion\</code> and installs the emulator DLL into the active Roblox version folder, backing up the stock DLL once to <code>%LOCALAPPDATA%\Orion\emulator-backup\</code>. WebUI assets and config live under <code>%LOCALAPPDATA%\Orion</code> and <code>%APPDATA%\Orion</code>.</div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">What happens when Roblox updates? <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" clip-rule="evenodd"/></svg></button>
+            <div class="faq-a"><div class="faq-a-inner">The module validates the client build hash before initializing the environment. When Roblox pushes a new version, Orion ships an updated module build with fresh offsets and bytecode opcode mappings. You can also pin a supported Roblox version from the app while offsets catch up.</div></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">Are RakNet and packet-level hooks enabled by default? <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12.75 9C12.75 8.58579 12.4142 8.25 12 8.25C11.5858 8.25 11.25 8.58579 11.25 9L11.25 11.25H9C8.58579 11.25 8.25 11.5858 8.25 12C8.25 12.4142 8.58579 12.75 9 12.75H11.25V15C11.25 15.4142 11.5858 15.75 12 15.75C12.4142 15.75 12.75 15.4142 12.75 15L12.75 12.75H15C15.4142 12.75 15.75 12.4142 15.75 12C15.75 11.5858 15.4142 11.25 15 11.25H12.75V9Z" clip-rule="evenodd"/></svg></button>
+            <div class="faq-a"><div class="faq-a-inner">No. Packet-level libraries (<code>net</code> and <code>raknet</code>) carry account risk and are opt-in. Enable them explicitly in Settings → Emulator if you need them; everything else — closures, hooks, Drawing, filesystem, HTTP, WebSocket and actors — works out of the box.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD CTA -->
+    <section class="section" style="padding-top:20px;border-top:none">
+      <div class="container">
+        <div class="cta-band reveal">
+          <img src="assets/img/orion-icon.png" alt="Orion app icon" class="cta-logo">
+          <h2>Start scripting in seconds.</h2>
+          <p>Download the latest Orion desktop app for Windows and let it handle the module, emulator and updates for you.</p>
+          <div class="hero-ctas" style="margin-bottom:0">
+            <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg>
+              Download OrionUI.exe
+            </a>
+            <a href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">All releases &amp; checksums</a>
+          </div>
+          <p class="cta-meta">Windows 10 / 11 (x64) · Free &amp; open-source · Automatic module &amp; emulator install</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="index.html" class="brand"><img src="assets/img/orion-mark.png" alt="" class="brand-mark-img"><span>Orion</span></a>
+          <p>A clean, open-source Luau execution workspace for Windows.</p>
+          <div class="footer-status">
+            <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="status-inline"><i></i>Open-source on GitHub</a>
+          </div>
+        </div>
+        <div class="fcol">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#workspace">Workspace</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#setup">Setup</a></li>
+            <li><a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener">Download</a></li>
+          </ul>
+        </div>
+        <div class="fcol">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="docs.html">Documentation</a></li>
+            <li><a href="docs.html#env-api">Luau API Reference</a></li>
+            <li><a href="docs.html#mcp">MCP Server</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div class="fcol">
+          <h4>Open Source</h4>
+          <ul>
+            <li><a href="https://github.com/Orion-Executor/UI" target="_blank" rel="noopener">Desktop UI</a></li>
+            <li><a href="https://github.com/Orion-Executor/Module" target="_blank" rel="noopener">Module</a></li>
+            <li><a href="https://github.com/Orion-Executor/Emulator" target="_blank" rel="noopener">Emulator</a></li>
+            <li><a href="https://github.com/Orion-Executor" target="_blank" rel="noopener">GitHub Organization</a></li>
+          </ul>
+        </div>
+        <div class="fcol">
+          <h4>Community &amp; Legal</h4>
+          <ul>
+            <li><a href="#" data-discord>Discord</a></li>
+            <li><a href="https://github.com/Orion-Executor/Module/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0 License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Orion. Open-source software released under GPL-3.0.</span>
+        <span>Not affiliated with or endorsed by Roblox Corporation.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

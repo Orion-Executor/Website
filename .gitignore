@@ -1,0 +1,14 @@
+dist/
+dist-docs/
+.wrangler/
+node_modules/
+
+# Local secrets / credentials — never commit
+.env
+.env.*
+*.env
+*.token
+*.pem
+*.key
+*.pfx
+*.log

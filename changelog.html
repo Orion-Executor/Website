@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Changelog — Orion</title>
+  <meta name="description" content="Release notes and changelog for Orion Desktop UI and the Orion Luau module.">
+  <meta name="theme-color" content="#090a0e">
+  <link rel="icon" type="image/png" href="assets/img/orion-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="site-header scrolled">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand" aria-label="Orion home">
+        <img src="assets/img/orion-mark.png" alt="" class="brand-mark-img">
+        <span>Orion</span>
+        <span class="brand-tag">Changelog</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="index.html#workspace">Workspace</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#setup">Setup</a></li>
+          <li><a href="docs.html">Docs</a></li>
+          <li><a href="changelog.html" class="active">Changelog</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="icon-btn hide-md" title="GitHub" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        </a>
+        <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary">Download</a>
+        <button class="nav-toggle" aria-label="Menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" fill-rule="evenodd" d="M3.46447 20.5355C4.92893 22 7.28595 22 12 22C16.714 22 19.0711 22 20.5355 20.5355C22 19.0711 22 16.714 22 12C22 7.28595 22 4.92893 20.5355 3.46447C19.0711 2 16.714 2 12 2C7.28595 2 4.92893 2 3.46447 3.46447C2 4.92893 2 7.28595 2 12C2 16.714 2 19.0711 3.46447 20.5355ZM18.75 16C18.75 16.4142 18.4142 16.75 18 16.75H6C5.58579 16.75 5.25 16.4142 5.25 16C5.25 15.5858 5.58579 15.25 6 15.25H18C18.4142 15.25 18.75 15.5858 18.75 16ZM18 12.75C18.4142 12.75 18.75 12.4142 18.75 12C18.75 11.5858 18.4142 11.25 18 11.25H6C5.58579 11.25 5.25 11.5858 5.25 12C5.25 12.4142 5.58579 12.75 6 12.75H18ZM18.75 8C18.75 8.41421 18.4142 8.75 18 8.75H6C5.58579 8.75 5.25 8.41421 5.25 8C5.25 7.58579 5.58579 7.25 6 7.25H18C18.4142 7.25 18.75 7.58579 18.75 8Z" clip-rule="evenodd"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu">
+    <a class="m-link" href="index.html">Home</a>
+    <a class="m-link" href="docs.html">Documentation</a>
+    <a class="m-link" href="changelog.html">Changelog</a>
+    <div class="m-actions"><a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" class="btn btn-primary">Download</a></div>
+  </div>
+
+  <section class="sub-hero">
+    <div class="container">
+      <div class="eyebrow"><i></i>Release notes</div>
+      <h1>Changelog</h1>
+      <p>Updates to the Orion desktop app, native Luau module and emulator, pulled directly from GitHub Releases.</p>
+      <div class="cl-filters">
+        <button class="cl-pill active" data-filter="all">All releases</button>
+        <button class="cl-pill" data-filter="ui">Desktop UI</button>
+        <button class="cl-pill" data-filter="module">Module &amp; Runtime</button>
+        <button class="cl-pill" data-filter="emulator">Emulator</button>
+        <div class="cl-sync">
+          <span class="cl-status" id="clStatus" aria-live="polite"><i class="cl-dot"></i><span id="clStatusText">Checking GitHub Releases…</span></span>
+          <button class="cl-refresh" id="clRefresh" type="button" title="Refresh releases now" aria-label="Refresh releases">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M18.2577 3.50828C18.538 3.62437 18.7207 3.89785 18.7207 4.20119V8.44383C18.7207 8.85805 18.3849 9.19383 17.9707 9.19383H13.728C13.4247 9.19383 13.1512 9.0111 13.0351 8.73085C12.9191 8.45059 12.9832 8.128 13.1977 7.9135L14.8007 6.3105C12.1674 5.20912 9.01606 5.7309 6.87348 7.87348C4.04217 10.7048 4.04217 15.2952 6.87348 18.1265C9.70478 20.9578 14.2952 20.9578 17.1265 18.1265C18.7727 16.4803 19.4622 14.2401 19.1935 12.0937C19.142 11.6827 19.4335 11.3078 19.8445 11.2563C20.2555 11.2049 20.6304 11.4963 20.6819 11.9073C21.0057 14.4934 20.1746 17.1997 18.1872 19.1872C14.7701 22.6043 9.2299 22.6043 5.81282 19.1872C2.39573 15.7701 2.39573 10.2299 5.81282 6.81282C8.55119 4.07444 12.6515 3.5312 15.9309 5.18028L17.4404 3.67086C17.6549 3.45637 17.9774 3.3922 18.2577 3.50828Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="release-list" id="releaseList"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0">
+        <span>© 2026 Orion. GPL-3.0 open-source software.</span>
+        <span>
+          <a href="https://github.com/Orion-Executor/UI/releases" target="_blank" rel="noopener" style="margin-right:16px">UI Releases</a>
+          <a href="https://github.com/Orion-Executor/Module/releases" target="_blank" rel="noopener" style="margin-right:16px">Module Releases</a>
+          <a href="https://github.com/Orion-Executor/Emulator/releases" target="_blank" rel="noopener">Emulator Releases</a>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
