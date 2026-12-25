@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Orion — Luau execution, without the noise.</title>
-  <meta name="description" content="Orion is an open-source Luau executor for Windows 10 & 11: native C++ VM hooks, closures & cross-VM actors, Drawing with HLSL shaders, a frosted in-game overlay with Remote Spy and Explorer, and a built-in MCP server.">
+  <title>Orion — Native Luau execution for Roblox</title>
+  <meta name="description" content="Orion is an open-source Luau executor for Windows 10 & 11: native C++ VM hooks, Remote Spy, HLSL shaders, a scriptable ImGui overlay and a built-in MCP server.">
   <meta name="theme-color" content="#090a0e">
-  <meta property="og:title" content="Orion — Luau execution, without the noise.">
-  <meta property="og:description" content="Native C++ Luau execution, Drawing with custom HLSL shaders, cross-VM actors, frosted in-game overlay with Remote Spy, and a built-in MCP server. Free & open-source.">
+  <meta property="og:title" content="Orion — Native Luau execution for Roblox">
+  <meta property="og:description" content="Native C++ Luau execution, Remote Spy, HLSL shaders, scriptable ImGui overlay and an MCP server. Free & open-source.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/img/orion-icon.png">
   <link rel="icon" type="image/png" href="assets/img/orion-icon.png">
@@ -64,40 +64,33 @@
   </div>
 
   <main>
-    <!-- HERO -->
-    <section class="hero">
-      <div class="container">
-        <a href="changelog.html" class="announce-pill">
-          <span class="pill-dot"></span>
-          <span class="pill-tag">New</span>
-          <span class="pill-sep">·</span>
-          <span>Frosted overlay, C++ Remote Spy &amp; MCP bridge</span>
-          <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M15.8351 11.6296L9.20467 5.1999C8.79094 4.79869 8 5.04189 8 5.5703L8 18.4297C8 18.9581 8.79094 19.2013 9.20467 18.8001L15.8351 12.3704C16.055 12.1573 16.0549 11.8427 15.8351 11.6296Z"/></svg>
-        </a>
-        <h1>Luau execution,<br>without the noise.</h1>
-        <p class="hero-sub">Native C++ VM hooks, closures and cross-VM actors, Drawing with custom HLSL shaders, a frosted in-game overlay with Remote Spy and Explorer — plus a built-in MCP server. Free, open-source, and out of your way.</p>
+    <!-- HERO + REAL UI SHOWCASE -->
+    <section class="hero" id="workspace">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-kicker">OPEN-SOURCE LUAU EXECUTION · WINDOWS</div>
+          <h1>Native Luau execution for Roblox.</h1>
+          <p class="hero-sub">C++ VM hooks, Remote Spy, HLSL shaders and a scriptable ImGui overlay — in one standalone desktop app. Free under GPL-3.0, with no key system.</p>
         <div class="hero-ctas">
           <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
             <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg>
-            Download for Windows
+            Download OrionUI.exe
           </a>
           <a href="https://github.com/Orion-Executor" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
-            Star on GitHub
+            Source on GitHub
           </a>
         </div>
         <div class="hero-meta">
           <span>Windows 10 / 11 · x64</span><i></i>
-          <span>Free &amp; open-source · GPL-3.0</span><i></i>
-          <span>Native C++ Luau runtime</span>
+          <span>GPL-3.0</span><i></i>
+          <span>Auto-installs module &amp; emulator</span>
         </div>
-      </div>
-    </section>
+        <a href="changelog.html" class="hero-changelog">What changed in the latest release →</a>
+        </div>
 
-    <!-- SHOWCASE -->
-    <section class="showcase-section" id="workspace">
-      <div class="container">
-        <div class="showcase-tabs-wrap reveal">
+        <div class="hero-visual">
+          <div class="showcase-tabs-wrap">
           <div class="showcase-tabs" role="tablist" aria-label="Product screenshots">
             <button class="showcase-tab active" role="tab" aria-selected="true" data-pane="pane-editor">
               <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M8 17C5.17157 17 3.75736 17 2.87868 16.1213C2.30938 15.552 2.10893 14.7579 2.03835 13.5H21.9616C21.8911 14.7579 21.6906 15.552 21.1213 16.1213C20.2426 17 18.8284 17 16 17H12.75V21H16C16.4142 21 16.75 21.3358 16.75 21.75C16.75 22.1642 16.4142 22.5 16 22.5H8C7.58579 22.5 7.25 22.1642 7.25 21.75C7.25 21.3358 7.58579 21 8 21H11.25V17H8Z"/><path fill="currentColor" d="M10 2H14C17.7712 2 19.6569 2 20.8284 3.17157C22 4.34315 22 6.22876 22 10V11C22 11.5516 22 12.0494 21.9935 12.5H2.00652C2 12.0494 2 11.5516 2 11V10C2 6.22876 2 4.34315 3.17157 3.17157C4.34315 2 6.22876 2 10 2Z"/></svg>
@@ -135,29 +128,18 @@
             </div>
           </div>
         </div>
-        <p class="showcase-caption" style="text-align:center;margin-top:16px">Real captures: screenshots of the Orion desktop app plus native Dear ImGui renders of the in-game overlay (Console and Remote Spy views). Press <span class="mono" style="color:#b8becb">Insert</span> in-game to toggle the overlay.</p>
+          <p class="showcase-caption">Real captures: desktop app plus native ImGui renders of the in-game overlay. Press <span class="mono">Insert</span> in-game to toggle it.</p>
+        </div>
       </div>
     </section>
 
-    <!-- METRICS -->
-    <div class="metrics-strip">
-      <div class="container">
-        <div class="metrics-grid">
-          <div class="metric-cell"><div class="metric-val">Identity <span>8</span></div><div class="metric-lbl">Full thread &amp; Proto capabilities</div></div>
-          <div class="metric-cell"><div class="metric-val">Native <span>C++</span></div><div class="metric-lbl">Hooks the VM directly, not a wrapper</div></div>
-          <div class="metric-cell"><div class="metric-val">12 <span>themes</span></div><div class="metric-lbl">Frosted in-game overlay presets</div></div>
-          <div class="metric-cell"><div class="metric-val">GPL-3.0</div><div class="metric-lbl">Free &amp; open-source · UI, module, emulator</div></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- BENTO FEATURES -->
+    <!-- FEATURES -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head center reveal">
-          <div class="eyebrow"><i></i>Built different</div>
-          <h2>What actually sets Orion apart.</h2>
-          <p>No filler. These are the parts other executors leave out or gate behind — implemented natively, documented, and working out of the box.</p>
+        <div class="section-head reveal">
+          <div class="eyebrow">01 / FEATURES</div>
+          <h2>What's inside.</h2>
+          <p>Implemented natively in the module and documented in the API reference. No key system, no paywall.</p>
         </div>
 
         <div class="bento">
@@ -266,7 +248,7 @@ LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute
       <div class="container">
         <div class="spotlight reveal">
           <div class="sp-copy">
-            <div class="eyebrow"><i></i>Native runtime</div>
+            <div class="eyebrow">02 / NATIVE RUNTIME</div>
             <h3>Hooks the VM itself — not a wrapper around someone else's.</h3>
             <p>Orion hooks the Roblox Luau VM (WHSJ vtable) and scheduler step callback directly in C++, validates the client build, remaps bytecode opcodes and runs scripts at identity 8 with full thread and Proto capabilities.</p>
             <ul class="check-list">
@@ -291,7 +273,7 @@ LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute
 
         <div class="spotlight rev reveal">
           <div class="sp-copy">
-            <div class="eyebrow"><i></i>AI-native workflow</div>
+            <div class="eyebrow">03 / MCP SERVER</div>
             <h3>Let your AI assistant drive the client.</h3>
             <p>Orion ships a built-in MCP server over Streamable HTTP with bearer-token auth and rate limiting. Claude can inspect instances, push scripts, read Output and profile execution directly.</p>
             <ul class="check-list">
@@ -327,10 +309,10 @@ LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute
     <!-- SETUP -->
     <section class="section" id="setup">
       <div class="container">
-        <div class="section-head center reveal">
-          <div class="eyebrow"><i></i>Zero manual setup</div>
-          <h2>Up and running in a minute.</h2>
-          <p>From a single <span class="mono" style="font-size:14px">OrionUI.exe</span> download to your first executed script in four steps.</p>
+        <div class="section-head reveal">
+          <div class="eyebrow">04 / INSTALLATION</div>
+          <h2>Four steps to the first script.</h2>
+          <p>One standalone <span class="mono" style="font-size:14px">OrionUI.exe</span> downloads and installs the module and emulator for you.</p>
         </div>
         <div class="steps">
           <div class="step-card reveal">
@@ -360,8 +342,8 @@ LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute
     <!-- FAQ -->
     <section class="section">
       <div class="container">
-        <div class="section-head center reveal">
-          <div class="eyebrow"><i></i>FAQ</div>
+        <div class="section-head reveal">
+          <div class="eyebrow">05 / FAQ</div>
           <h2>Common questions.</h2>
         </div>
         <div class="faq-wrap reveal">
@@ -393,17 +375,17 @@ LuaStateProxy.<span class="tk-fn">new</span>(thread):<span class="tk-fn">Execute
     <section class="section" style="padding-top:20px;border-top:none">
       <div class="container">
         <div class="cta-band reveal">
-          <img src="assets/img/orion-icon.png" alt="Orion app icon" class="cta-logo">
-          <h2>Start scripting in seconds.</h2>
-          <p>Download the latest Orion desktop app for Windows and let it handle the module, emulator and updates for you.</p>
-          <div class="hero-ctas" style="margin-bottom:0">
+          <div class="cta-copy">
+            <h2>Get OrionUI.exe</h2>
+            <p>Standalone Windows app. It installs the module and emulator and backs up your stock DLL once.</p>
+          </div>
+          <div class="cta-actions">
             <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
               <svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg>
               Download OrionUI.exe
             </a>
             <a href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">All releases &amp; checksums</a>
           </div>
-          <p class="cta-meta">Windows 10 / 11 (x64) · Free &amp; open-source · Automatic module &amp; emulator install</p>
         </div>
       </div>
     </section>
