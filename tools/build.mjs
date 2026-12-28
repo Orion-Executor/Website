@@ -5,6 +5,7 @@
 //
 // Config comes from website/site.config.json, overridable with env vars:
 //   SITE_ORIGIN, DOCS_ORIGIN, PAGES_PROJECT, DOCS_PAGES_PROJECT
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +46,23 @@ const SKIP_TOP = new Set(["dist", "dist-docs", "tools", "site.config.json", "nod
 
 function htmlEscape(s) {
   return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Content-hash local css/js URLs so a deploy never pairs new HTML with a
+// cached old stylesheet/script (assets are served with a 1-day max-age).
+const assetHashes = new Map();
+function hashAsset(rel) {
+  if (!assetHashes.has(rel)) {
+    const buf = fs.readFileSync(path.join(ROOT, rel));
+    assetHashes.set(rel, crypto.createHash("sha1").update(buf).digest("hex").slice(0, 8));
+  }
+  return assetHashes.get(rel);
+}
+function versionAssets(html) {
+  return html.replace(/(href|src)="(assets\/(?:css|js)\/[^"?]+)"/g, (m, attr, rel) => {
+    if (!fs.existsSync(path.join(ROOT, rel))) return m;
+    return attr + '="' + rel + '?v=' + hashAsset(rel) + '"';
+  });
 }
 
 // Main site: point docs links at the docs origin when it is configured
@@ -98,10 +116,10 @@ const HEADERS = `/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /assets/css/*
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /assets/js/*
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 `;
 
 const ROBOTS = (origin) => `User-agent: *
@@ -125,18 +143,18 @@ function build() {
   copyDir(path.join(ROOT, "assets"), path.join(DIST_DOCS, "assets"));
 
   const docsSrc = fs.readFileSync(path.join(ROOT, "docs.html"), "utf8");
-  const docsIndex = rewriteDocsLinks(docsSrc, cfg)
+  const docsIndex = versionAssets(rewriteDocsLinks(docsSrc, cfg))
     .replace(/<title>Documentation — Orion<\/title>/, "<title>Orion Documentation</title>");
 
   // Main site
   for (const page of ["index.html", "changelog.html"]) {
     const src = fs.readFileSync(path.join(ROOT, page), "utf8");
-    fs.writeFileSync(path.join(DIST, page), rewriteMainLinks(src, cfg));
+    fs.writeFileSync(path.join(DIST, page), versionAssets(rewriteMainLinks(src, cfg)));
   }
   if (cfg.docsOrigin) {
     fs.writeFileSync(path.join(DIST, "docs.html"), redirectPage(cfg.docsOrigin + "/"));
   } else {
-    fs.writeFileSync(path.join(DIST, "docs.html"), rewriteMainLinks(docsSrc, cfg));
+    fs.writeFileSync(path.join(DIST, "docs.html"), versionAssets(rewriteMainLinks(docsSrc, cfg)));
   }
   fs.writeFileSync(path.join(DIST, "_headers"), HEADERS);
   fs.writeFileSync(path.join(DIST, "robots.txt"), ROBOTS(cfg.siteOrigin));
@@ -145,7 +163,7 @@ function build() {
 
   // Docs site
   fs.writeFileSync(path.join(DIST_DOCS, "index.html"), docsIndex);
-  fs.writeFileSync(path.join(DIST_DOCS, "docs.html"), rewriteDocsLinks(docsSrc, cfg));
+  fs.writeFileSync(path.join(DIST_DOCS, "docs.html"), versionAssets(rewriteDocsLinks(docsSrc, cfg)));
   fs.writeFileSync(path.join(DIST_DOCS, "_headers"), HEADERS);
   fs.writeFileSync(path.join(DIST_DOCS, "robots.txt"), ROBOTS(cfg.docsOrigin));
   const docsSitemap = sitemap(cfg.docsOrigin, ["/"]);
