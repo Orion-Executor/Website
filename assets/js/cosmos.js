@@ -1,25 +1,29 @@
-/* Orion — interactive 3D cosmos hero.
+/* Orion — full-screen 3D cosmos background.
    Ringed planet echoing the Orion mark, orbiting dust and moons, a comet on the
-   logo's swoosh orbit, and the Orion constellation in the background.
-   Raw WebGL1, no dependencies; pauses off-screen, honours reduced motion. */
+   logo's swoosh orbit, and the Orion constellation.
+   Raw WebGL1, no dependencies. Built for weak machines: renders at a reduced
+   resolution, drops quality automatically when frames get slow, pauses when the
+   tab is hidden, and can be frozen with the motion toggle. */
 (function () {
   "use strict";
 
   var canvas = document.getElementById("cosmos");
-  var stage = document.getElementById("cosmosStage");
-  if (!canvas || !stage) return;
+  if (!canvas) return;
 
-  var readout = document.getElementById("cosmosReadout");
   var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var toggle = document.getElementById("fxToggle");
+  var STORE_KEY = "orion_fx_paused";
 
-  function fallback() { stage.classList.add("no-webgl"); }
+  function fallback() {
+    document.documentElement.classList.add("no-gl");
+  }
 
   var gl = null;
   try {
     var ctxOpts = {
       alpha: true, antialias: false, depth: true, stencil: false,
       premultipliedAlpha: false, preserveDrawingBuffer: false,
-      powerPreference: "high-performance"
+      powerPreference: "low-power"
     };
     gl = canvas.getContext("webgl", ctxOpts) || canvas.getContext("experimental-webgl", ctxOpts);
   } catch (e) { gl = null; }
@@ -28,17 +32,23 @@
   /* ---------- constants ---------- */
   var TAU = Math.PI * 2;
   var FOV = 34 * Math.PI / 180;
-  var CAM_R = 8.0;
   var PLANET_R = 0.88;
   var HALO_R = 1.0;
   var RING_IN = 1.16, RING_OUT = 1.98;
   var SWOOSH_R = 2.2, SWOOSH_W = 0.055;
   var TILT_Z = -0.32, TILT_X = 0.34;
-  var PLANET_X = 0.04, PLANET_Y = -0.03;
-  var STAR_COUNT = 1100;
-  var DUST_COUNT = 230;
-  var TRAIL_COUNT = 34;
-  var MAX_DPR = 1.5;
+  var STAR_COUNT = 900;
+  var DUST_COUNT = 180;
+  var TRAIL_COUNT = 28;
+  var MAX_BUFFER_W = 1680;
+
+  /* quality tiers: render scale (buffer px per CSS px) and frame cap */
+  var TIERS = [
+    { scale: 0.8, fps: 60 },
+    { scale: 0.62, fps: 45 },
+    { scale: 0.45, fps: 30 }
+  ];
+  var tier = 0;
 
   /* ---------- deterministic random ---------- */
   var seed = 20261228;
@@ -96,26 +106,54 @@
     return o;
   }
 
-  var tmpA = m4(), tmpB = m4(), tmpC = m4();
-  /* T * Rz(TILT_Z) * Rx(TILT_X) * Ry(spin) — planet/ring tilt like the logo */
-  function setTilt(out, tx, ty, tz, spin) {
-    rotZ(tmpA, TILT_Z);
-    rotX(tmpB, TILT_X);
-    mul(tmpC, tmpA, tmpB);
-    if (spin) {
-      rotY(tmpA, spin);
-      mul(tmpB, tmpC, tmpA);
-    } else {
-      tmpB.set(tmpC);
-    }
-    trans(tmpA, tx, ty, tz);
-    mul(out, tmpA, tmpB);
-    return out;
-  }
+  var tmpA = m4(), tmpB = m4(), tmpC = m4(), tmpD = m4();
+  function scaleMat(o, s) { ident(o); o[0] = s; o[5] = s; o[10] = s; return o; }
   function pointOn(out, m, x, y, z) {
     out[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
     out[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
     out[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    return out;
+  }
+
+  /* scroll-driven pose: the planet rises from the hero horizon, moves to screen
+     center and rotates as each feature chapter scrolls into view */
+  var KF = [
+    /* p, scale, x, y, rot, tilt, fade */
+    [0.00, 2.62, 0.00, -2.16, 0.00, 0.00, 0.00],
+    [0.14, 1.50, 0.48, 0.04, 0.78, -0.10, 1.00],
+    [0.38, 1.42, -0.48, 0.04, 1.78, 0.14, 1.00],
+    [0.62, 1.38, 0.48, 0.00, 2.78, -0.12, 1.00],
+    [0.85, 1.30, -0.32, 0.00, 3.65, 0.08, 1.00],
+    [1.00, 1.12, 0.00, -0.30, 4.25, 0.00, 0.65]
+  ];
+  function sstep(t) { return t * t * (3 - 2 * t); }
+  function poseAt(p) {
+    var a = KF[0], b = KF[KF.length - 1];
+    for (var i = 0; i < KF.length - 1; i++) {
+      if (p >= KF[i][0] && p <= KF[i + 1][0]) { a = KF[i]; b = KF[i + 1]; break; }
+    }
+    var t = b[0] > a[0] ? sstep(clamp((p - a[0]) / (b[0] - a[0]), 0, 1)) : 0;
+    return {
+      scale: a[1] + (b[1] - a[1]) * t,
+      x: a[2] + (b[2] - a[2]) * t,
+      y: a[3] + (b[3] - a[3]) * t,
+      rot: a[4] + (b[4] - a[4]) * t,
+      tilt: a[5] + (b[5] - a[5]) * t,
+      fade: a[6] + (b[6] - a[6]) * t
+    };
+  }
+  var pose = poseAt(0), targetPose = poseAt(0);
+  var fitScale = 1, fitX = 1;
+  function setSystemModel(out, spin) {
+    rotZ(tmpA, TILT_Z + pose.tilt * 0.35);
+    rotX(tmpB, TILT_X + pose.tilt);
+    mul(tmpC, tmpA, tmpB);
+    rotY(tmpA, pose.rot + spin);
+    mul(tmpD, tmpC, tmpA);
+    scaleMat(tmpC, pose.scale * fitScale);
+    mul(tmpA, tmpD, tmpC);
+    trans(tmpB, pose.x * fitX, pose.y * fitScale, 0);
+    mul(out, tmpB, tmpA);
     return out;
   }
 
@@ -152,7 +190,7 @@
     uniform mat4 uProj;
     uniform mat4 uView;
     uniform float uTime;
-    uniform float uDpr;
+    uniform float uScale;
     uniform float uTwinkle;
     varying vec4 vCol;
     void main() {
@@ -160,20 +198,21 @@
       gl_Position = uProj * mv;
       float ph = aPos.x * 12.9898 + aPos.y * 78.233 + aPos.z * 37.719;
       float tw = mix(1.0, 0.52 + 0.48 * sin(uTime * 1.5 + ph), uTwinkle);
-      float sc = clamp(24.0 / max(1.0, -mv.z), 0.4, 4.5);
-      gl_PointSize = max(1.6, aSize * uDpr * sc);
+      float sc = clamp(30.0 / max(1.0, -mv.z), 0.5, 5.0);
+      gl_PointSize = max(1.5, aSize * uScale * sc);
       vCol = vec4(aCol.rgb, aCol.a * tw);
     }`;
   var FS_POINT = `
     precision mediump float;
     varying vec4 vCol;
+    uniform float uFade;
     void main() {
       vec2 d = gl_PointCoord - vec2(0.5);
       float r = length(d);
       if (r > 0.5) discard;
       float a = 1.0 - smoothstep(0.0, 0.5, r);
       a = a * a;
-      gl_FragColor = vec4(vCol.rgb, a * vCol.a);
+      gl_FragColor = vec4(vCol.rgb, a * vCol.a * uFade);
     }`;
 
   var VS_LINE = `
@@ -189,7 +228,8 @@
   var FS_LINE = `
     precision mediump float;
     varying vec4 vCol;
-    void main() { gl_FragColor = vCol; }`;
+    uniform float uFade;
+    void main() { gl_FragColor = vec4(vCol.rgb, vCol.a * uFade); }`;
 
   var VS_SURFACE = `
     attribute vec3 aPos;
@@ -268,6 +308,7 @@
   var FS_RING = `
     precision mediump float;
     varying float vR;
+    uniform float uFade;
     void main() {
       float b1 = sin(vR * 34.0 + 0.6) * 0.5 + 0.5;
       float b2 = sin(vR * 13.0 - 1.2) * 0.5 + 0.5;
@@ -277,8 +318,9 @@
       float gap = 1.0 - 0.72 * (1.0 - smoothstep(0.0, 0.06, abs(vR - 0.62)));
       float dens = (0.09 + 0.38 * smoothstep(0.28, 0.84, band)) * edge * gap;
       vec3 col = mix(vec3(0.46, 0.43, 0.94), vec3(0.92, 0.91, 1.00), smoothstep(0.32, 0.86, band));
-      gl_FragColor = vec4(col, dens * 0.92);
+      gl_FragColor = vec4(col, dens * 0.92 * uFade);
     }`;
+
   var VS_SWOOSH = `
     attribute vec3 aPos;
     attribute float aR;
@@ -297,11 +339,12 @@
     precision mediump float;
     varying float vR;
     varying float vA;
+    uniform float uFade;
     void main() {
       float radial = smoothstep(0.0, 0.42, vR) * (1.0 - smoothstep(0.58, 1.0, vR));
       float ends = smoothstep(0.0, 0.09, vA) * (1.0 - smoothstep(0.91, 1.0, vA));
       float shimmer = 0.82 + 0.18 * sin(vA * 40.0 + 1.4);
-      float a = radial * ends * shimmer * 0.95;
+      float a = radial * ends * shimmer * 0.95 * uFade;
       vec3 col = mix(vec3(0.66, 0.64, 1.0), vec3(1.0, 1.0, 1.0), radial);
       gl_FragColor = vec4(col, a);
     }`;
@@ -320,41 +363,14 @@
     return;
   }
 
+  function loc(p, n) { return gl.getUniformLocation(p, n); }
   var U = {
-    point: {
-      proj: gl.getUniformLocation(progPoint, "uProj"),
-      view: gl.getUniformLocation(progPoint, "uView"),
-      time: gl.getUniformLocation(progPoint, "uTime"),
-      dpr: gl.getUniformLocation(progPoint, "uDpr"),
-      twinkle: gl.getUniformLocation(progPoint, "uTwinkle")
-    },
-    line: {
-      proj: gl.getUniformLocation(progLine, "uProj"),
-      view: gl.getUniformLocation(progLine, "uView")
-    },
-    planet: {
-      proj: gl.getUniformLocation(progPlanet, "uProj"),
-      view: gl.getUniformLocation(progPlanet, "uView"),
-      model: gl.getUniformLocation(progPlanet, "uModel"),
-      cam: gl.getUniformLocation(progPlanet, "uCam"),
-      time: gl.getUniformLocation(progPlanet, "uTime")
-    },
-    halo: {
-      proj: gl.getUniformLocation(progHalo, "uProj"),
-      view: gl.getUniformLocation(progHalo, "uView"),
-      model: gl.getUniformLocation(progHalo, "uModel"),
-      cam: gl.getUniformLocation(progHalo, "uCam")
-    },
-    ring: {
-      proj: gl.getUniformLocation(progRing, "uProj"),
-      view: gl.getUniformLocation(progRing, "uView"),
-      model: gl.getUniformLocation(progRing, "uModel")
-    },
-    swoosh: {
-      proj: gl.getUniformLocation(progSwoosh, "uProj"),
-      view: gl.getUniformLocation(progSwoosh, "uView"),
-      model: gl.getUniformLocation(progSwoosh, "uModel")
-    }
+    point: { proj: loc(progPoint, "uProj"), view: loc(progPoint, "uView"), time: loc(progPoint, "uTime"), scale: loc(progPoint, "uScale"), twinkle: loc(progPoint, "uTwinkle"), fade: loc(progPoint, "uFade") },
+    line: { proj: loc(progLine, "uProj"), view: loc(progLine, "uView"), fade: loc(progLine, "uFade") },
+    planet: { proj: loc(progPlanet, "uProj"), view: loc(progPlanet, "uView"), model: loc(progPlanet, "uModel"), cam: loc(progPlanet, "uCam"), time: loc(progPlanet, "uTime") },
+    halo: { proj: loc(progHalo, "uProj"), view: loc(progHalo, "uView"), model: loc(progHalo, "uModel"), cam: loc(progHalo, "uCam") },
+    ring: { proj: loc(progRing, "uProj"), view: loc(progRing, "uView"), model: loc(progRing, "uModel"), fade: loc(progRing, "uFade") },
+    swoosh: { proj: loc(progSwoosh, "uProj"), view: loc(progSwoosh, "uView"), model: loc(progSwoosh, "uModel"), fade: loc(progSwoosh, "uFade") }
   };
 
   /* ---------- buffers ---------- */
@@ -364,17 +380,22 @@
     gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
     return b;
   }
-  function bindAttrib(loc, buf, size) {
+  function idxBuffer(idx) {
+    var b = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    return b;
+  }
+  function bindAttrib(locIdx, buf, size) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(locIdx);
+    gl.vertexAttribPointer(locIdx, size, gl.FLOAT, false, 0, 0);
   }
 
-  /* sphere */
   function buildSphere(radius, seg, rings) {
     var pos = [], nor = [], idx = [];
     for (var y = 0; y <= rings; y++) {
-      var v = y / rings, theta = v * Math.PI;
+      var theta = (y / rings) * Math.PI;
       var st = Math.sin(theta), ct = Math.cos(theta);
       for (var x = 0; x <= seg; x++) {
         var phi = (x / seg) * TAU;
@@ -389,15 +410,8 @@
         idx.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
-    return {
-      pos: new Float32Array(pos),
-      nor: new Float32Array(nor),
-      idx: new Uint16Array(idx),
-      count: idx.length
-    };
+    return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint16Array(idx), count: idx.length };
   }
-
-  /* annulus in the local XZ plane */
   function buildAnnulus(inner, outer, seg) {
     var pos = [], rr = [], idx = [];
     for (var i = 0; i <= seg; i++) {
@@ -409,20 +423,12 @@
       var k = j * 2;
       idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     }
-    return {
-      pos: new Float32Array(pos),
-      rr: new Float32Array(rr),
-      idx: new Uint16Array(idx),
-      count: idx.length
-    };
+    return { pos: new Float32Array(pos), rr: new Float32Array(rr), idx: new Uint16Array(idx), count: idx.length };
   }
-
-  /* open arc ribbon for the logo swoosh */
   function buildArcRibbon(radius, halfWidth, a0, a1, seg) {
     var pos = [], rr = [], aa = [], idx = [];
     for (var i = 0; i <= seg; i++) {
-      var t = i / seg;
-      var a = a0 + (a1 - a0) * t;
+      var t = i / seg, a = a0 + (a1 - a0) * t;
       var c = Math.cos(a), s = Math.sin(a);
       var ri = radius - halfWidth, ro = radius + halfWidth;
       pos.push(c * ri, 0, s * ri); rr.push(0); aa.push(t);
@@ -432,37 +438,36 @@
       var k = j * 2;
       idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     }
-    return {
-      pos: new Float32Array(pos),
-      rr: new Float32Array(rr),
-      aa: new Float32Array(aa),
-      idx: new Uint16Array(idx),
-      count: idx.length
-    };
+    return { pos: new Float32Array(pos), rr: new Float32Array(rr), aa: new Float32Array(aa), idx: new Uint16Array(idx), count: idx.length };
   }
 
-  var planetGeo = buildSphere(PLANET_R, 56, 36);
-  var haloGeo = buildSphere(HALO_R, 40, 26);
-  var ringGeo = buildAnnulus(RING_IN, RING_OUT, 168);
-  var swooshGeo = buildArcRibbon(SWOOSH_R, SWOOSH_W, 0.7, TAU - 0.7, 150);
+  var planetGeo = buildSphere(PLANET_R, 48, 30);
+  var haloGeo = buildSphere(HALO_R, 32, 20);
+  var ringGeo = buildAnnulus(RING_IN, RING_OUT, 144);
+  var swooshGeo = buildArcRibbon(SWOOSH_R, SWOOSH_W, 0.7, TAU - 0.7, 128);
 
-  var planetPosBuf = makeBuffer(planetGeo.pos), planetNorBuf = makeBuffer(planetGeo.nor);
-  var haloPosBuf = makeBuffer(haloGeo.pos), haloNorBuf = makeBuffer(haloGeo.nor);
-  var ringPosBuf = makeBuffer(ringGeo.pos), ringRBuf = makeBuffer(ringGeo.rr);
-  var swooshPosBuf = makeBuffer(swooshGeo.pos), swooshRBuf = makeBuffer(swooshGeo.rr), swooshABuf = makeBuffer(swooshGeo.aa);
-  function idxBuffer(idx) {
-    var b = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    return b;
-  }
-  var planetIdxBuf = idxBuffer(planetGeo.idx);
-  var haloIdxBuf = idxBuffer(haloGeo.idx);
-  var ringIdxBuf = idxBuffer(ringGeo.idx);
-  var swooshIdxBuf = idxBuffer(swooshGeo.idx);
+  var planetPosBuf = makeBuffer(planetGeo.pos), planetNorBuf = makeBuffer(planetGeo.nor), planetIdxBuf = idxBuffer(planetGeo.idx);
+  var haloPosBuf = makeBuffer(haloGeo.pos), haloNorBuf = makeBuffer(haloGeo.nor), haloIdxBuf = idxBuffer(haloGeo.idx);
+  var ringPosBuf = makeBuffer(ringGeo.pos), ringRBuf = makeBuffer(ringGeo.rr), ringIdxBuf = idxBuffer(ringGeo.idx);
+  var swooshPosBuf = makeBuffer(swooshGeo.pos), swooshRBuf = makeBuffer(swooshGeo.rr), swooshABuf = makeBuffer(swooshGeo.aa), swooshIdxBuf = idxBuffer(swooshGeo.idx);
 
   /* ---------- stars + Orion constellation ---------- */
   var starPosArr = [], starColArr = [], starSizeArr = [];
+  for (var si = 0; si < STAR_COUNT; si++) {
+    var u = rnd() * 2 - 1, ang = rnd() * TAU, sr = Math.sqrt(1 - u * u);
+    var dist = 18 + rnd() * 20;
+    starPosArr.push(sr * Math.cos(ang) * dist, u * dist * 0.85, sr * Math.sin(ang) * dist);
+    var pick = rnd(), r = 0.88, g = 0.90, b = 1.0;
+    if (pick >= 0.62 && pick < 0.80) { r = 0.70; g = 0.68; b = 1.0; }
+    else if (pick >= 0.80 && pick < 0.92) { r = 0.62; g = 0.80; b = 1.0; }
+    else if (pick >= 0.92) { r = 1.0; g = 0.86; b = 0.70; }
+    starColArr.push(r, g, b, 0.5 + rnd() * 0.5);
+    starSizeArr.push(1.0 + Math.pow(rnd(), 2.2) * 3.0);
+  }
+  var starPosBuf = makeBuffer(new Float32Array(starPosArr));
+  var starColBuf = makeBuffer(new Float32Array(starColArr));
+  var starSizeBuf = makeBuffer(new Float32Array(starSizeArr));
+  var starTotal = starPosArr.length / 3;
 
   var CONST_STARS = [
     /* name, x, y, r, g, b, size */
@@ -475,14 +480,10 @@
     ["Saiph", -0.62, -1.12, 0.74, 0.82, 1.00, 4.0],
     ["Rigel", 0.58, -1.22, 0.66, 0.80, 1.00, 6.0]
   ];
-  var CONST_LINES = [
-    [0, 1], [0, 2], [1, 2], [1, 5], [0, 3], [3, 4], [4, 5], [3, 6], [5, 7], [6, 7]
-  ];
-  var CONST_ORIGIN = [-2.46, 1.86, -4.4];
-  var CONST_SCALE = 0.76;
-  var constWorld = [];
-
-  var constPosArr = [], constColArr = [], constSizeArr = [];
+  var CONST_LINES = [[0, 1], [0, 2], [1, 2], [1, 5], [0, 3], [3, 4], [4, 5], [3, 6], [5, 7], [6, 7]];
+  var CONST_ORIGIN = [-2.5, 1.95, -4.4];
+  var CONST_SCALE = 0.72;
+  var constWorld = [], constPosArr = [], constColArr = [], constSizeArr = [];
   for (var ci = 0; ci < CONST_STARS.length; ci++) {
     var cs = CONST_STARS[ci];
     var wx = CONST_ORIGIN[0] + cs[1] * CONST_SCALE;
@@ -493,54 +494,28 @@
     constColArr.push(cs[3], cs[4], cs[5], 0.95);
     constSizeArr.push(cs[6]);
   }
-
-  for (var si = 0; si < STAR_COUNT; si++) {
-    var u = rnd() * 2 - 1, ang = rnd() * TAU, sr = Math.sqrt(1 - u * u);
-    var dist = 10 + rnd() * 14;
-    var sx = sr * Math.cos(ang) * dist, sy = u * dist * 0.85, sz = sr * Math.sin(ang) * dist;
-    while (sz > 3.0) {
-      u = rnd() * 2 - 1; ang = rnd() * TAU; sr = Math.sqrt(1 - u * u);
-      dist = 10 + rnd() * 14;
-      sx = sr * Math.cos(ang) * dist; sy = u * dist * 0.85; sz = sr * Math.sin(ang) * dist;
-    }
-    starPosArr.push(sx, sy, sz);
-    var pick = rnd(), r = 0.88, g = 0.90, b = 1.0;
-    if (pick >= 0.62 && pick < 0.80) { r = 0.70; g = 0.68; b = 1.0; }
-    else if (pick >= 0.80 && pick < 0.92) { r = 0.62; g = 0.80; b = 1.0; }
-    else if (pick >= 0.92) { r = 1.0; g = 0.86; b = 0.70; }
-    starColArr.push(r, g, b, 0.5 + rnd() * 0.5);
-    starSizeArr.push(1.0 + Math.pow(rnd(), 2.2) * 3.0);
-  }
-
-  var starPosBuf = makeBuffer(new Float32Array(starPosArr));
-  var starColBuf = makeBuffer(new Float32Array(starColArr));
-  var starSizeBuf = makeBuffer(new Float32Array(starSizeArr));
-  var starTotal = starPosArr.length / 3;
-
   var constPosBuf = makeBuffer(new Float32Array(constPosArr));
   var constColBuf = makeBuffer(new Float32Array(constColArr));
   var constSizeBuf = makeBuffer(new Float32Array(constSizeArr));
   var constTotal = constPosArr.length / 3;
 
-  /* constellation lines (drawn with the background view) */
   var constLinePosArr = [], constLineColArr = [];
   for (var li = 0; li < CONST_LINES.length; li++) {
     var pa = constWorld[CONST_LINES[li][0]], pb = constWorld[CONST_LINES[li][1]];
     constLinePosArr.push(pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]);
-    constLineColArr.push(0.68, 0.66, 1.0, 0.56, 0.68, 0.66, 1.0, 0.56);
+    constLineColArr.push(0.68, 0.66, 1.0, 0.5, 0.68, 0.66, 1.0, 0.5);
   }
   var constLinePosBuf = makeBuffer(new Float32Array(constLinePosArr));
   var constLineColBuf = makeBuffer(new Float32Array(constLineColArr));
   var constLineTotal = constLinePosArr.length / 3;
 
-  /* orbit rings (inclined ellipses) */
+  /* ---------- orbits ---------- */
   var ORBITS = [
     { r: 2.36, rx: 0.56, rz: -0.30, speed: 0.34, phase: 0.7, size: 2.6, col: [0.78, 0.86, 1.0] },
     { r: 2.70, rx: -0.46, rz: 0.42, speed: -0.24, phase: 2.1, size: 2.2, col: [0.88, 0.78, 1.0] },
     { r: 2.70, rx: -0.46, rz: 0.42, speed: -0.24, phase: 5.0, size: 1.8, col: [0.74, 0.82, 1.0] }
   ];
   var orbitMats = [];
-  var orbitLineSegs = 96;
   var orbitPosArr = [], orbitColArr = [];
   for (var oi = 0; oi < ORBITS.length; oi++) {
     var ob = ORBITS[oi];
@@ -551,8 +526,8 @@
     om.set(tmpC);
     orbitMats.push(om);
     if (oi < 2) {
-      for (var s = 0; s < orbitLineSegs; s++) {
-        var a1 = (s / orbitLineSegs) * TAU, a2 = ((s + 1) / orbitLineSegs) * TAU;
+      for (var s = 0; s < 96; s++) {
+        var a1 = (s / 96) * TAU, a2 = ((s + 1) / 96) * TAU;
         var p1 = pointOn([0, 0, 0], om, Math.cos(a1) * ob.r, 0, Math.sin(a1) * ob.r);
         var p2 = pointOn([0, 0, 0], om, Math.cos(a2) * ob.r, 0, Math.sin(a2) * ob.r);
         orbitPosArr.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
@@ -573,17 +548,8 @@
     if (dc < 0.5) dcol = [0.86, 0.85, 1.0];
     else if (dc < 0.8) dcol = [0.62, 0.60, 1.0];
     else dcol = [0.52, 0.66, 1.0];
-    dust.push({
-      r: dr,
-      y: (rnd() - 0.5) * 0.03,
-      a0: rnd() * TAU,
-      speed: 0.22 * Math.pow(1.6 / dr, 1.5),
-      size: 0.55 + rnd() * 1.05,
-      col: dcol,
-      alpha: 0.35 + rnd() * 0.55
-    });
+    dust.push({ r: dr, y: (rnd() - 0.5) * 0.03, a0: rnd() * TAU, speed: 0.22 * Math.pow(1.6 / dr, 1.5), size: 0.55 + rnd() * 1.05, col: dcol, alpha: 0.35 + rnd() * 0.55 });
   }
-
   var dynColArr = [], dynSizeArr = [];
   for (var d1 = 0; d1 < dust.length; d1++) {
     dynColArr.push(dust[d1].col[0], dust[d1].col[1], dust[d1].col[2], dust[d1].alpha);
@@ -594,7 +560,6 @@
     dynColArr.push(mo.col[0], mo.col[1], mo.col[2], 1.0);
     dynSizeArr.push(mo.size);
   }
-  var TRAIL_BASE = dust.length + ORBITS.length;
   for (var tr = 0; tr < TRAIL_COUNT; tr++) {
     var fade = 1 - tr / TRAIL_COUNT;
     dynColArr.push(0.84, 0.82, 1.0, Math.pow(fade, 2.0) * 0.95);
@@ -611,61 +576,48 @@
   /* ---------- state ---------- */
   var proj = m4(), view = m4(), bgView = m4(), cam = new Float32Array(3);
   var planetModel = m4(), haloModel = m4(), ringModel = m4(), swooshModel = m4();
-  var aspect = 1, dprCur = 1;
-  var baseYaw = 0.0, basePitch = 0.10;
+  var aspect = 1, renderScale = TIERS[0].scale;
+  var lookX = 0, lookY = 0, camR = 12.5;
   var parYaw = 0, parPitch = 0, targetParYaw = 0, targetParPitch = 0;
-  var dragging = false, dragId = -1, dragStart = null;
-  var raf = 0, running = false, onScreen = true;
-  var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
-  var lastReadout = "";
-  var frameCount = 0;
+  var raf = 0, running = false, paused = false;
+  var t0 = nowMs();
+  var lastNow = 0, lastDraw = 0;
+  var frameAcc = 0, frameCount = 0, warmup = 0;
+  var currentT = 0;
 
   function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-  function updateReadout(yaw, pitch) {
-    if (!readout) return;
-    frameCount++;
-    if (frameCount % 6 !== 0) return;
-    var az = ((yaw * 180 / Math.PI) % 360 + 360) % 360;
-    var el = pitch * 180 / Math.PI;
-    var txt = "AZ " + (az < 100 ? (az < 10 ? "00" : "0") : "") + az.toFixed(0) + "° · EL " + (el >= 0 ? "+" : "−") + Math.abs(el).toFixed(0) + "°";
-    if (txt !== lastReadout) { readout.textContent = txt; lastReadout = txt; }
-  }
-
   function updateDynamic(t) {
     var p = dynPosArr, o = 0;
-    /* dust in the ring plane */
     for (var i = 0; i < dust.length; i++) {
       var d = dust[i];
       var a = d.a0 + t * d.speed;
       var x = Math.cos(a) * d.r, z = Math.sin(a) * d.r;
-      p[o++] = ringModel[0] * x + ringModel[4] * d.y + ringModel[8] * z + ringModel[12];
-      p[o++] = ringModel[1] * x + ringModel[5] * d.y + ringModel[9] * z + ringModel[13];
-      p[o++] = ringModel[2] * x + ringModel[6] * d.y + ringModel[10] * z + ringModel[14];
+      p[o++] = ringModel[0] * x + ringModel[4] * d.y + ringModel[8] * z;
+      p[o++] = ringModel[1] * x + ringModel[5] * d.y + ringModel[9] * z;
+      p[o++] = ringModel[2] * x + ringModel[6] * d.y + ringModel[10] * z;
     }
-    /* moons */
     for (var m = 0; m < ORBITS.length; m++) {
       var ob = ORBITS[m], om = orbitMats[m];
       var ma = ob.phase + t * ob.speed;
       var mx = Math.cos(ma) * ob.r, mz = Math.sin(ma) * ob.r;
-      p[o++] = om[0] * mx + om[8] * mz + om[12];
-      p[o++] = om[1] * mx + om[9] * mz + om[13];
-      p[o++] = om[2] * mx + om[10] * mz + om[14];
+      p[o++] = om[0] * mx + om[8] * mz;
+      p[o++] = om[1] * mx + om[9] * mz;
+      p[o++] = om[2] * mx + om[10] * mz;
     }
-    /* comet + trail on the swoosh orbit */
     var ca = 1.1 + t * 0.52;
     for (var k = 0; k < TRAIL_COUNT; k++) {
       var ta = ca - (k + 1) * 0.03;
       var tx = Math.cos(ta) * SWOOSH_R, tz = Math.sin(ta) * SWOOSH_R;
-      p[o++] = swooshModel[0] * tx + swooshModel[8] * tz + swooshModel[12];
-      p[o++] = swooshModel[1] * tx + swooshModel[9] * tz + swooshModel[13];
-      p[o++] = swooshModel[2] * tx + swooshModel[10] * tz + swooshModel[14];
+      p[o++] = swooshModel[0] * tx + swooshModel[8] * tz;
+      p[o++] = swooshModel[1] * tx + swooshModel[9] * tz;
+      p[o++] = swooshModel[2] * tx + swooshModel[10] * tz;
     }
     var cx = Math.cos(ca) * SWOOSH_R, cz = Math.sin(ca) * SWOOSH_R;
-    p[o++] = swooshModel[0] * cx + swooshModel[8] * cz + swooshModel[12];
-    p[o++] = swooshModel[1] * cx + swooshModel[9] * cz + swooshModel[13];
-    p[o++] = swooshModel[2] * cx + swooshModel[10] * cz + swooshModel[14];
+    p[o++] = swooshModel[0] * cx + swooshModel[8] * cz;
+    p[o++] = swooshModel[1] * cx + swooshModel[9] * cz;
+    p[o++] = swooshModel[2] * cx + swooshModel[10] * cz;
     gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
   }
@@ -680,33 +632,32 @@
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
 
-    var swayYaw = reduceMotion ? 0 : Math.sin(t * 0.13) * 0.14;
-    var swayPitch = reduceMotion ? 0 : Math.sin(t * 0.085 + 1.1) * 0.028;
-    var yaw = baseYaw + parYaw + swayYaw;
-    var pitch = clamp(basePitch + parPitch + swayPitch, -0.42, 0.72);
+    var swayYaw = paused ? 0 : Math.sin(t * 0.13) * 0.14;
+    var swayPitch = paused ? 0 : Math.sin(t * 0.085 + 1.1) * 0.028;
+    var yaw = parYaw + swayYaw;
+    var pitch = clamp(0.07 + parPitch + swayPitch, -0.35, 0.6);
     var cp = Math.cos(pitch);
-    var ex = Math.sin(yaw) * cp * CAM_R, ey = Math.sin(pitch) * CAM_R, ez = Math.cos(yaw) * cp * CAM_R;
+    var ex = lookX + Math.sin(yaw) * cp * camR, ey = lookY + Math.sin(pitch) * camR, ez = Math.cos(yaw) * cp * camR;
     cam[0] = ex; cam[1] = ey; cam[2] = ez;
-    lookAt(view, [ex, ey, ez], [0, 0, 0], [0, 1, 0]);
-    /* the far constellation only follows a fraction of the orbit so it stays framed */
+    lookAt(view, [ex, ey, ez], [lookX, lookY, 0], [0, 1, 0]);
     var byaw = yaw * 0.18, bpitch = pitch * 0.18;
     var bcp = Math.cos(bpitch);
-    lookAt(bgView, [Math.sin(byaw) * bcp * CAM_R, Math.sin(bpitch) * CAM_R, Math.cos(byaw) * bcp * CAM_R], [0, 0, 0], [0, 1, 0]);
-    perspective(proj, FOV, aspect, 0.1, 80);
+    lookAt(bgView, [lookX + Math.sin(byaw) * bcp * camR, lookY + Math.sin(bpitch) * camR, Math.cos(byaw) * bcp * camR], [lookX, lookY, 0], [0, 1, 0]);
+    perspective(proj, FOV, aspect, 0.1, 90);
 
-    setTilt(planetModel, PLANET_X, PLANET_Y, 0, t * 0.10);
-    setTilt(haloModel, PLANET_X, PLANET_Y, 0, 0);
-    setTilt(ringModel, PLANET_X, PLANET_Y, 0, 0);
-    setTilt(swooshModel, PLANET_X, PLANET_Y, 0, 0);
-    updateReadout(yaw, pitch);
+    setSystemModel(planetModel, t * 0.10);
+    setSystemModel(haloModel, 0);
+    setSystemModel(ringModel, 0);
+    setSystemModel(swooshModel, 0);
 
     /* 1. stars */
     gl.useProgram(progPoint);
     gl.uniformMatrix4fv(U.point.proj, false, proj);
     gl.uniformMatrix4fv(U.point.view, false, view);
     gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.dpr, dprCur);
+    gl.uniform1f(U.point.scale, renderScale);
     gl.uniform1f(U.point.twinkle, 1);
+    gl.uniform1f(U.point.fade, 1);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -715,10 +666,11 @@
     bindAttrib(2, starSizeBuf, 1);
     gl.drawArrays(gl.POINTS, 0, starTotal);
 
-    /* 1b. Orion constellation (lines + bright stars, background view) */
+    /* 1b. Orion constellation */
     gl.useProgram(progLine);
     gl.uniformMatrix4fv(U.line.proj, false, proj);
     gl.uniformMatrix4fv(U.line.view, false, bgView);
+    gl.uniform1f(U.line.fade, 1);
     bindAttrib(0, constLinePosBuf, 3);
     bindAttrib(1, constLineColBuf, 4);
     gl.disableVertexAttribArray(2);
@@ -728,8 +680,9 @@
     gl.uniformMatrix4fv(U.point.proj, false, proj);
     gl.uniformMatrix4fv(U.point.view, false, bgView);
     gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.dpr, dprCur);
+    gl.uniform1f(U.point.scale, renderScale);
     gl.uniform1f(U.point.twinkle, 1);
+    gl.uniform1f(U.point.fade, 1);
     bindAttrib(0, constPosBuf, 3);
     bindAttrib(1, constColBuf, 4);
     bindAttrib(2, constSizeBuf, 1);
@@ -773,6 +726,7 @@
     gl.uniformMatrix4fv(U.ring.proj, false, proj);
     gl.uniformMatrix4fv(U.ring.view, false, view);
     gl.uniformMatrix4fv(U.ring.model, false, ringModel);
+    gl.uniform1f(U.ring.fade, pose.fade);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
@@ -787,6 +741,7 @@
     gl.uniformMatrix4fv(U.swoosh.proj, false, proj);
     gl.uniformMatrix4fv(U.swoosh.view, false, view);
     gl.uniformMatrix4fv(U.swoosh.model, false, swooshModel);
+    gl.uniform1f(U.swoosh.fade, pose.fade);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     bindAttrib(0, swooshPosBuf, 3);
     bindAttrib(1, swooshRBuf, 1);
@@ -798,6 +753,7 @@
     gl.useProgram(progLine);
     gl.uniformMatrix4fv(U.line.proj, false, proj);
     gl.uniformMatrix4fv(U.line.view, false, view);
+    gl.uniform1f(U.line.fade, pose.fade);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.depthMask(false);
     bindAttrib(0, orbitPosBuf, 3);
@@ -811,8 +767,9 @@
     gl.uniformMatrix4fv(U.point.proj, false, proj);
     gl.uniformMatrix4fv(U.point.view, false, view);
     gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.dpr, dprCur);
+    gl.uniform1f(U.point.scale, renderScale);
     gl.uniform1f(U.point.twinkle, 0);
+    gl.uniform1f(U.point.fade, pose.fade);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     gl.depthMask(false);
     bindAttrib(0, dynPosBuf, 3);
@@ -824,39 +781,103 @@
     gl.disable(gl.BLEND);
   }
 
-  /* ---------- sizing ---------- */
+  /* ---------- framing + sizing ---------- */
   function resize() {
-    var rect = stage.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    var w = Math.max(2, Math.round(rect.width * dpr));
-    var h = Math.max(2, Math.round(rect.height * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    var vw = Math.max(320, window.innerWidth || 1280);
+    var vh = Math.max(320, window.innerHeight || 720);
+    aspect = vw / vh;
+    camR = 8.0;
+    lookX = 0;
+    lookY = 0;
+    fitScale = aspect > 1.15 ? 1 : 0.62;
+    fitX = aspect > 1.15 ? 1 : 0;
+    var scale = TIERS[tier].scale;
+    var bw = Math.round(vw * scale);
+    if (bw > MAX_BUFFER_W) { scale = scale * (MAX_BUFFER_W / bw); bw = MAX_BUFFER_W; }
+    renderScale = scale;
+    var bh = Math.max(2, Math.round(vh * scale));
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
     }
-    dprCur = dpr;
-    aspect = w / h;
-    if (!running) draw(reduceMotion ? 0 : (nowMs() - t0) / 1000);
+    updateScrollTarget();
+    if (!running) draw(paused ? currentT : (nowMs() - t0) / 1000);
+  }
+
+  function applyTier() {
+    if (tier > 0) {
+      frameAcc = 0;
+      frameCount = 0;
+      warmup = 0;
+    }
+    resize();
+  }
+
+  /* ---------- scroll-driven pose ---------- */
+  var story = document.getElementById("story");
+  function updateScrollTarget() {
+    if (!story) { targetPose = poseAt(0.5); return; }
+    var r = story.getBoundingClientRect();
+    var span = Math.max(1, r.height - (window.innerHeight || 720));
+    targetPose = poseAt(clamp(-r.top / span, 0, 1));
+  }
+  function snapPose() {
+    pose.scale = targetPose.scale;
+    pose.x = targetPose.x;
+    pose.y = targetPose.y;
+    pose.rot = targetPose.rot;
+    pose.tilt = targetPose.tilt;
+    pose.fade = targetPose.fade;
   }
 
   /* ---------- loop ---------- */
-  var lastNow = 0;
   function frame(now) {
     raf = 0;
     if (!running) return;
-    var dt = Math.min(0.05, Math.max(0.001, (now - (lastNow || now)) / 1000));
+    var dt = (now - (lastNow || now)) / 1000;
     lastNow = now;
-    var t = (now - t0) / 1000;
-    var k = 1 - Math.pow(0.001, dt);
+    if (dt > 0.001 && dt < 0.25) {
+      if (warmup < 20) {
+        warmup++;
+      } else {
+        frameAcc += dt;
+        frameCount++;
+        if (frameCount >= 48) {
+          var avg = frameAcc / frameCount;
+          frameAcc = 0;
+          frameCount = 0;
+          if (avg > 0.027 && tier < TIERS.length - 1) {
+            tier++;
+            applyTier();
+          }
+        }
+      }
+    }
+    var minGap = 1000 / TIERS[tier].fps - 1.5;
+    if (now - lastDraw < minGap) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    lastDraw = now;
+    currentT = (now - t0) / 1000;
+    var k = 1 - Math.pow(0.001, Math.min(0.05, Math.max(0.001, dt)));
     parYaw += (targetParYaw - parYaw) * k * 0.7;
     parPitch += (targetParPitch - parPitch) * k * 0.7;
-    draw(t);
+    var pk = k * 0.85;
+    pose.scale += (targetPose.scale - pose.scale) * pk;
+    pose.x += (targetPose.x - pose.x) * pk;
+    pose.y += (targetPose.y - pose.y) * pk;
+    pose.rot += (targetPose.rot - pose.rot) * pk;
+    pose.tilt += (targetPose.tilt - pose.tilt) * pk;
+    pose.fade += (targetPose.fade - pose.fade) * pk;
+    draw(currentT);
     raf = requestAnimationFrame(frame);
   }
   function start() {
-    if (reduceMotion || running || raf) return;
+    if (paused || running || raf) return;
     running = true;
     lastNow = nowMs();
+    lastDraw = 0;
     raf = requestAnimationFrame(frame);
   }
   function stop() {
@@ -864,45 +885,54 @@
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
   }
 
+  function setPaused(next, persist) {
+    paused = !!next;
+    if (toggle) {
+      toggle.classList.toggle("paused", paused);
+      toggle.setAttribute("aria-pressed", String(paused));
+      toggle.setAttribute("aria-label", paused ? "Resume background motion" : "Pause background motion");
+      toggle.title = paused ? "Resume background motion" : "Pause background motion";
+    }
+    if (paused) {
+      stop();
+      draw(currentT);
+    } else {
+      start();
+    }
+    if (persist) {
+      try { localStorage.setItem(STORE_KEY, paused ? "1" : "0"); } catch (err) {}
+    }
+  }
+
   /* ---------- input ---------- */
-  var hero = stage.closest(".hero") || stage;
-  hero.addEventListener("pointermove", function (e) {
-    if (dragging) return;
-    var r = stage.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    var nx = (e.clientX - r.left) / r.width - 0.5;
-    var ny = (e.clientY - r.top) / r.height - 0.5;
-    targetParYaw = clamp(nx * 0.3, -0.16, 0.16);
-    targetParPitch = clamp(-ny * 0.14, -0.07, 0.07);
-  }, { passive: true });
-  hero.addEventListener("pointerleave", function () {
-    targetParYaw = 0; targetParPitch = 0;
+  window.addEventListener("pointermove", function (e) {
+    if (paused) return;
+    var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+    var nx = e.clientX / vw - 0.5, ny = e.clientY / vh - 0.5;
+    targetParYaw = clamp(nx * 0.22, -0.12, 0.12);
+    targetParPitch = clamp(-ny * 0.12, -0.05, 0.05);
   }, { passive: true });
 
-  canvas.addEventListener("pointerdown", function (e) {
-    if (reduceMotion) return;
-    dragging = true;
-    dragId = e.pointerId;
-    dragStart = { x: e.clientX, y: e.clientY, yaw: baseYaw, pitch: basePitch };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-  });
-  canvas.addEventListener("pointermove", function (e) {
-    if (!dragging || e.pointerId !== dragId || !dragStart) return;
-    baseYaw = clamp(dragStart.yaw + (e.clientX - dragStart.x) * 0.0062, -0.6, 0.6);
-    basePitch = clamp(dragStart.pitch - (e.clientY - dragStart.y) * 0.0042, -0.36, 0.55);
-  });
-  function endDrag(e) {
-    if (dragId !== -1 && e.pointerId !== dragId) return;
-    dragging = false;
-    dragId = -1;
-    dragStart = null;
-    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-  }
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
-  canvas.addEventListener("dblclick", function () {
-    baseYaw = 0; basePitch = 0.10;
-  });
+  var resizePending = 0;
+  window.addEventListener("resize", function () {
+    if (resizePending) return;
+    resizePending = requestAnimationFrame(function () {
+      resizePending = 0;
+      resize();
+    });
+  }, { passive: true });
+
+  var scrollPending = 0;
+  window.addEventListener("scroll", function () {
+    updateScrollTarget();
+    if (paused && !scrollPending) {
+      scrollPending = requestAnimationFrame(function () {
+        scrollPending = 0;
+        snapPose();
+        draw(currentT);
+      });
+    }
+  }, { passive: true });
 
   /* ---------- lifecycle ---------- */
   canvas.addEventListener("webglcontextlost", function (e) {
@@ -911,28 +941,23 @@
     fallback();
   }, false);
 
-  if ("ResizeObserver" in window) {
-    var ro = new ResizeObserver(function () { resize(); });
-    ro.observe(stage);
-  } else {
-    window.addEventListener("resize", resize);
-  }
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      onScreen = entries[0] ? entries[0].isIntersecting : true;
-      if (onScreen && !document.hidden) start(); else stop();
-    }, { threshold: 0.01 });
-    io.observe(stage);
-  }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) stop();
-    else if (onScreen) start();
+    else if (!paused) start();
   });
 
-  resize();
-  if (reduceMotion) {
-    draw(0);
-  } else {
-    start();
+  if (toggle) {
+    toggle.addEventListener("click", function () { setPaused(!paused, true); });
   }
+
+  var stored = null;
+  try { stored = localStorage.getItem(STORE_KEY); } catch (err) {}
+  var startPaused = reduceMotion || stored === "1";
+  story = document.getElementById("story");
+  updateScrollTarget();
+  if (startPaused) snapPose();
+  resize();
+  if (toggle) setPaused(startPaused, false);
+  if (startPaused) draw(0);
+  else start();
 })();
