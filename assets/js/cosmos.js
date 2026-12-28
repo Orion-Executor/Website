@@ -1,6 +1,7 @@
 /* Orion — full-screen 3D cosmos background.
-   Ringed planet echoing the Orion mark, orbiting dust and moons, a comet on the
-   logo's swoosh orbit, and the Orion constellation.
+   A ringed planet echoing the Orion mark, with orbiting dust and a clean
+   starfield. The planet rises from the hero horizon, moves to centre and
+   rotates with scroll; callout pins are projected from points on its surface.
    Raw WebGL1, no dependencies. Built for weak machines: renders at a reduced
    resolution, drops quality automatically when frames get slow, pauses when the
    tab is hidden, and can be frozen with the motion toggle. */
@@ -22,7 +23,7 @@
   try {
     var ctxOpts = {
       alpha: true, antialias: false, depth: true, stencil: false,
-      premultipliedAlpha: false, preserveDrawingBuffer: false,
+      premultipliedAlpha: true, preserveDrawingBuffer: false,
       powerPreference: "low-power"
     };
     gl = canvas.getContext("webgl", ctxOpts) || canvas.getContext("experimental-webgl", ctxOpts);
@@ -34,12 +35,10 @@
   var FOV = 34 * Math.PI / 180;
   var PLANET_R = 0.88;
   var HALO_R = 1.0;
-  var RING_IN = 1.16, RING_OUT = 1.98;
-  var SWOOSH_R = 2.2, SWOOSH_W = 0.055;
+  var RING_IN = 1.16, RING_OUT = 1.74;
   var TILT_Z = -0.32, TILT_X = 0.34;
   var STAR_COUNT = 900;
   var DUST_COUNT = 180;
-  var TRAIL_COUNT = 28;
   var MAX_BUFFER_W = 1680;
 
   /* quality tiers: render scale (buffer px per CSS px) and frame cap */
@@ -119,12 +118,12 @@
      center and rotates as each feature chapter scrolls into view */
   var KF = [
     /* p, scale, x, y, rot, tilt, fade */
-    [0.00, 2.62, 0.00, -2.16, 0.00, 0.00, 0.00],
-    [0.14, 1.50, 0.48, 0.04, 0.78, -0.10, 1.00],
-    [0.38, 1.42, -0.48, 0.04, 1.78, 0.14, 1.00],
-    [0.62, 1.38, 0.48, 0.00, 2.78, -0.12, 1.00],
-    [0.85, 1.30, -0.32, 0.00, 3.65, 0.08, 1.00],
-    [1.00, 1.12, 0.00, -0.30, 4.25, 0.00, 0.65]
+    [0.00, 2.62, 0.00, -2.16, 0.00, 0.00, 1.00],
+    [0.14, 1.08, 0.16, 0.02, 0.78, -0.10, 1.00],
+    [0.38, 1.04, -0.12, 0.02, 1.78, 0.14, 1.00],
+    [0.62, 1.00, 0.12, 0.00, 2.78, -0.12, 1.00],
+    [0.85, 0.96, -0.08, 0.00, 3.65, 0.08, 1.00],
+    [1.00, 0.88, 0.00, -0.08, 4.25, 0.00, 1.00]
   ];
   function sstep(t) { return t * t * (3 - 2 * t); }
   function poseAt(p) {
@@ -211,25 +210,9 @@
       float r = length(d);
       if (r > 0.5) discard;
       float a = 1.0 - smoothstep(0.0, 0.5, r);
-      a = a * a;
-      gl_FragColor = vec4(vCol.rgb, a * vCol.a * uFade);
+      a = a * a * vCol.a * uFade;
+      gl_FragColor = vec4(vCol.rgb * a, a);
     }`;
-
-  var VS_LINE = `
-    attribute vec3 aPos;
-    attribute vec4 aCol;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    varying vec4 vCol;
-    void main() {
-      vCol = aCol;
-      gl_Position = uProj * uView * vec4(aPos, 1.0);
-    }`;
-  var FS_LINE = `
-    precision mediump float;
-    varying vec4 vCol;
-    uniform float uFade;
-    void main() { gl_FragColor = vec4(vCol.rgb, vCol.a * uFade); }`;
 
   var VS_SURFACE = `
     attribute vec3 aPos;
@@ -289,9 +272,11 @@
     void main() {
       vec3 n = normalize(vNor);
       vec3 v = normalize(uCam - vPos);
-      float f = pow(1.0 - abs(dot(n, v)), 3.0);
-      vec3 col = mix(vec3(0.34, 0.35, 0.95), vec3(0.62, 0.58, 1.0), f);
-      gl_FragColor = vec4(col, f * 0.55);
+      float k = abs(dot(n, v));
+      float f = smoothstep(0.02, 0.36, k) * (1.0 - smoothstep(0.40, 0.52, k));
+      vec3 col = mix(vec3(0.36, 0.34, 0.98), vec3(0.58, 0.55, 1.0), f);
+      float a = f * 0.34;
+      gl_FragColor = vec4(col * a, a);
     }`;
 
   var VS_RING = `
@@ -310,54 +295,23 @@
     varying float vR;
     uniform float uFade;
     void main() {
-      float b1 = sin(vR * 34.0 + 0.6) * 0.5 + 0.5;
-      float b2 = sin(vR * 13.0 - 1.2) * 0.5 + 0.5;
-      float b3 = sin(vR * 89.0 + 2.1) * 0.5 + 0.5;
-      float band = b1 * 0.5 + b2 * 0.38 + b3 * 0.12;
-      float edge = smoothstep(0.02, 0.09, vR) * (1.0 - smoothstep(0.88, 0.995, vR));
-      float gap = 1.0 - 0.72 * (1.0 - smoothstep(0.0, 0.06, abs(vR - 0.62)));
-      float dens = (0.09 + 0.38 * smoothstep(0.28, 0.84, band)) * edge * gap;
-      vec3 col = mix(vec3(0.46, 0.43, 0.94), vec3(0.92, 0.91, 1.00), smoothstep(0.32, 0.86, band));
-      gl_FragColor = vec4(col, dens * 0.92 * uFade);
-    }`;
-
-  var VS_SWOOSH = `
-    attribute vec3 aPos;
-    attribute float aR;
-    attribute float aA;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    uniform mat4 uModel;
-    varying float vR;
-    varying float vA;
-    void main() {
-      vR = aR;
-      vA = aA;
-      gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
-    }`;
-  var FS_SWOOSH = `
-    precision mediump float;
-    varying float vR;
-    varying float vA;
-    uniform float uFade;
-    void main() {
-      float radial = smoothstep(0.0, 0.42, vR) * (1.0 - smoothstep(0.58, 1.0, vR));
-      float ends = smoothstep(0.0, 0.09, vA) * (1.0 - smoothstep(0.91, 1.0, vA));
-      float shimmer = 0.82 + 0.18 * sin(vA * 40.0 + 1.4);
-      float a = radial * ends * shimmer * 0.95 * uFade;
-      vec3 col = mix(vec3(0.66, 0.64, 1.0), vec3(1.0, 1.0, 1.0), radial);
-      gl_FragColor = vec4(col, a);
+      float b1 = sin(vR * 26.0 + 0.6) * 0.5 + 0.5;
+      float b2 = sin(vR * 8.5 - 1.2) * 0.5 + 0.5;
+      float band = smoothstep(0.34, 0.92, b1 * 0.62 + b2 * 0.38);
+      float edge = smoothstep(0.0, 0.14, vR) * (1.0 - smoothstep(0.80, 1.0, vR));
+      float gap = 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.045, abs(vR - 0.56)));
+      float dens = (0.04 + 0.34 * band) * edge * gap * 0.50 * uFade;
+      vec3 col = mix(vec3(0.34, 0.32, 0.98), vec3(0.62, 0.58, 1.00), band);
+      gl_FragColor = vec4(col * dens, dens);
     }`;
 
   /* ---------- programs ---------- */
-  var progPoint, progLine, progPlanet, progHalo, progRing, progSwoosh;
+  var progPoint, progPlanet, progHalo, progRing;
   try {
     progPoint = makeProgram(VS_POINT, FS_POINT, ["aPos", "aCol", "aSize"]);
-    progLine = makeProgram(VS_LINE, FS_LINE, ["aPos", "aCol"]);
     progPlanet = makeProgram(VS_SURFACE, FS_PLANET, ["aPos", "aNor"]);
     progHalo = makeProgram(VS_SURFACE, FS_HALO, ["aPos", "aNor"]);
     progRing = makeProgram(VS_RING, FS_RING, ["aPos", "aR"]);
-    progSwoosh = makeProgram(VS_SWOOSH, FS_SWOOSH, ["aPos", "aR", "aA"]);
   } catch (err) {
     fallback();
     return;
@@ -366,11 +320,9 @@
   function loc(p, n) { return gl.getUniformLocation(p, n); }
   var U = {
     point: { proj: loc(progPoint, "uProj"), view: loc(progPoint, "uView"), time: loc(progPoint, "uTime"), scale: loc(progPoint, "uScale"), twinkle: loc(progPoint, "uTwinkle"), fade: loc(progPoint, "uFade") },
-    line: { proj: loc(progLine, "uProj"), view: loc(progLine, "uView"), fade: loc(progLine, "uFade") },
     planet: { proj: loc(progPlanet, "uProj"), view: loc(progPlanet, "uView"), model: loc(progPlanet, "uModel"), cam: loc(progPlanet, "uCam"), time: loc(progPlanet, "uTime") },
     halo: { proj: loc(progHalo, "uProj"), view: loc(progHalo, "uView"), model: loc(progHalo, "uModel"), cam: loc(progHalo, "uCam") },
-    ring: { proj: loc(progRing, "uProj"), view: loc(progRing, "uView"), model: loc(progRing, "uModel"), fade: loc(progRing, "uFade") },
-    swoosh: { proj: loc(progSwoosh, "uProj"), view: loc(progSwoosh, "uView"), model: loc(progSwoosh, "uModel"), fade: loc(progSwoosh, "uFade") }
+    ring: { proj: loc(progRing, "uProj"), view: loc(progRing, "uView"), model: loc(progRing, "uModel"), fade: loc(progRing, "uFade") }
   };
 
   /* ---------- buffers ---------- */
@@ -425,31 +377,13 @@
     }
     return { pos: new Float32Array(pos), rr: new Float32Array(rr), idx: new Uint16Array(idx), count: idx.length };
   }
-  function buildArcRibbon(radius, halfWidth, a0, a1, seg) {
-    var pos = [], rr = [], aa = [], idx = [];
-    for (var i = 0; i <= seg; i++) {
-      var t = i / seg, a = a0 + (a1 - a0) * t;
-      var c = Math.cos(a), s = Math.sin(a);
-      var ri = radius - halfWidth, ro = radius + halfWidth;
-      pos.push(c * ri, 0, s * ri); rr.push(0); aa.push(t);
-      pos.push(c * ro, 0, s * ro); rr.push(1); aa.push(t);
-    }
-    for (var j = 0; j < seg; j++) {
-      var k = j * 2;
-      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-    }
-    return { pos: new Float32Array(pos), rr: new Float32Array(rr), aa: new Float32Array(aa), idx: new Uint16Array(idx), count: idx.length };
-  }
-
   var planetGeo = buildSphere(PLANET_R, 48, 30);
   var haloGeo = buildSphere(HALO_R, 32, 20);
   var ringGeo = buildAnnulus(RING_IN, RING_OUT, 144);
-  var swooshGeo = buildArcRibbon(SWOOSH_R, SWOOSH_W, 0.7, TAU - 0.7, 128);
 
   var planetPosBuf = makeBuffer(planetGeo.pos), planetNorBuf = makeBuffer(planetGeo.nor), planetIdxBuf = idxBuffer(planetGeo.idx);
   var haloPosBuf = makeBuffer(haloGeo.pos), haloNorBuf = makeBuffer(haloGeo.nor), haloIdxBuf = idxBuffer(haloGeo.idx);
   var ringPosBuf = makeBuffer(ringGeo.pos), ringRBuf = makeBuffer(ringGeo.rr), ringIdxBuf = idxBuffer(ringGeo.idx);
-  var swooshPosBuf = makeBuffer(swooshGeo.pos), swooshRBuf = makeBuffer(swooshGeo.rr), swooshABuf = makeBuffer(swooshGeo.aa), swooshIdxBuf = idxBuffer(swooshGeo.idx);
 
   /* ---------- stars + Orion constellation ---------- */
   var starPosArr = [], starColArr = [], starSizeArr = [];
@@ -469,104 +403,22 @@
   var starSizeBuf = makeBuffer(new Float32Array(starSizeArr));
   var starTotal = starPosArr.length / 3;
 
-  var CONST_STARS = [
-    /* name, x, y, r, g, b, size */
-    ["Betelgeuse", -1.00, 1.22, 1.00, 0.76, 0.58, 6.6],
-    ["Bellatrix", 0.36, 1.02, 0.78, 0.84, 1.00, 4.4],
-    ["Meissa", -0.28, 0.68, 0.82, 0.86, 1.00, 3.4],
-    ["Alnitak", -0.34, 0.04, 0.80, 0.85, 1.00, 4.0],
-    ["Alnilam", 0.02, 0.10, 0.84, 0.88, 1.00, 4.4],
-    ["Mintaka", 0.38, 0.17, 0.80, 0.85, 1.00, 4.0],
-    ["Saiph", -0.62, -1.12, 0.74, 0.82, 1.00, 4.0],
-    ["Rigel", 0.58, -1.22, 0.66, 0.80, 1.00, 6.0]
-  ];
-  var CONST_LINES = [[0, 1], [0, 2], [1, 2], [1, 5], [0, 3], [3, 4], [4, 5], [3, 6], [5, 7], [6, 7]];
-  var CONST_ORIGIN = [-2.5, 1.95, -4.4];
-  var CONST_SCALE = 0.72;
-  var constWorld = [], constPosArr = [], constColArr = [], constSizeArr = [];
-  for (var ci = 0; ci < CONST_STARS.length; ci++) {
-    var cs = CONST_STARS[ci];
-    var wx = CONST_ORIGIN[0] + cs[1] * CONST_SCALE;
-    var wy = CONST_ORIGIN[1] + cs[2] * CONST_SCALE;
-    var wz = CONST_ORIGIN[2] + (ci % 3) * 0.35;
-    constWorld.push([wx, wy, wz]);
-    constPosArr.push(wx, wy, wz);
-    constColArr.push(cs[3], cs[4], cs[5], 0.95);
-    constSizeArr.push(cs[6]);
-  }
-  var constPosBuf = makeBuffer(new Float32Array(constPosArr));
-  var constColBuf = makeBuffer(new Float32Array(constColArr));
-  var constSizeBuf = makeBuffer(new Float32Array(constSizeArr));
-  var constTotal = constPosArr.length / 3;
-
-  var constLinePosArr = [], constLineColArr = [];
-  for (var li = 0; li < CONST_LINES.length; li++) {
-    var pa = constWorld[CONST_LINES[li][0]], pb = constWorld[CONST_LINES[li][1]];
-    constLinePosArr.push(pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]);
-    constLineColArr.push(0.68, 0.66, 1.0, 0.5, 0.68, 0.66, 1.0, 0.5);
-  }
-  var constLinePosBuf = makeBuffer(new Float32Array(constLinePosArr));
-  var constLineColBuf = makeBuffer(new Float32Array(constLineColArr));
-  var constLineTotal = constLinePosArr.length / 3;
-
-  /* ---------- orbits ---------- */
-  var ORBITS = [
-    { r: 2.36, rx: 0.56, rz: -0.30, speed: 0.34, phase: 0.7, size: 2.6, col: [0.78, 0.86, 1.0] },
-    { r: 2.70, rx: -0.46, rz: 0.42, speed: -0.24, phase: 2.1, size: 2.2, col: [0.88, 0.78, 1.0] },
-    { r: 2.70, rx: -0.46, rz: 0.42, speed: -0.24, phase: 5.0, size: 1.8, col: [0.74, 0.82, 1.0] }
-  ];
-  var orbitMats = [];
-  var orbitPosArr = [], orbitColArr = [];
-  for (var oi = 0; oi < ORBITS.length; oi++) {
-    var ob = ORBITS[oi];
-    var om = m4();
-    rotX(tmpA, ob.rx);
-    rotZ(tmpB, ob.rz);
-    mul(tmpC, tmpB, tmpA);
-    om.set(tmpC);
-    orbitMats.push(om);
-    if (oi < 2) {
-      for (var s = 0; s < 96; s++) {
-        var a1 = (s / 96) * TAU, a2 = ((s + 1) / 96) * TAU;
-        var p1 = pointOn([0, 0, 0], om, Math.cos(a1) * ob.r, 0, Math.sin(a1) * ob.r);
-        var p2 = pointOn([0, 0, 0], om, Math.cos(a2) * ob.r, 0, Math.sin(a2) * ob.r);
-        orbitPosArr.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
-        orbitColArr.push(0.56, 0.55, 1.0, 0.14, 0.56, 0.55, 1.0, 0.14);
-      }
-    }
-  }
-  var orbitPosBuf = makeBuffer(new Float32Array(orbitPosArr));
-  var orbitColBuf = makeBuffer(new Float32Array(orbitColArr));
-  var orbitLineTotal = orbitPosArr.length / 3;
-
-  /* ---------- dynamic points: dust, moons, comet trail ---------- */
+  /* ---------- dynamic points: dust orbiting in the ring ---------- */
   var dust = [];
   for (var di = 0; di < DUST_COUNT; di++) {
-    var dr = 1.20 + Math.pow(rnd(), 0.85) * (RING_OUT - 1.20);
+    var dr = RING_IN + Math.pow(rnd(), 0.9) * (RING_OUT - RING_IN);
     var dc = rnd();
     var dcol;
     if (dc < 0.5) dcol = [0.86, 0.85, 1.0];
-    else if (dc < 0.8) dcol = [0.62, 0.60, 1.0];
-    else dcol = [0.52, 0.66, 1.0];
-    dust.push({ r: dr, y: (rnd() - 0.5) * 0.03, a0: rnd() * TAU, speed: 0.22 * Math.pow(1.6 / dr, 1.5), size: 0.55 + rnd() * 1.05, col: dcol, alpha: 0.35 + rnd() * 0.55 });
+    else if (dc < 0.8) dcol = [0.64, 0.62, 1.0];
+    else dcol = [0.55, 0.68, 1.0];
+    dust.push({ r: dr, y: (rnd() - 0.5) * 0.025, a0: rnd() * TAU, speed: 0.20 * Math.pow(1.6 / dr, 1.5), size: 0.5 + rnd() * 0.95, col: dcol, alpha: 0.28 + rnd() * 0.5 });
   }
   var dynColArr = [], dynSizeArr = [];
   for (var d1 = 0; d1 < dust.length; d1++) {
     dynColArr.push(dust[d1].col[0], dust[d1].col[1], dust[d1].col[2], dust[d1].alpha);
     dynSizeArr.push(dust[d1].size);
   }
-  for (var m1 = 0; m1 < ORBITS.length; m1++) {
-    var mo = ORBITS[m1];
-    dynColArr.push(mo.col[0], mo.col[1], mo.col[2], 1.0);
-    dynSizeArr.push(mo.size);
-  }
-  for (var tr = 0; tr < TRAIL_COUNT; tr++) {
-    var fade = 1 - tr / TRAIL_COUNT;
-    dynColArr.push(0.84, 0.82, 1.0, Math.pow(fade, 2.0) * 0.95);
-    dynSizeArr.push(0.7 + fade * 2.0);
-  }
-  dynColArr.push(1.0, 0.98, 1.0, 1.0);
-  dynSizeArr.push(3.4);
   var DYN_TOTAL = dynSizeArr.length;
   var dynPosArr = new Float32Array(DYN_TOTAL * 3);
   var dynPosBuf = makeBuffer(dynPosArr, gl.DYNAMIC_DRAW);
@@ -575,7 +427,7 @@
 
   /* ---------- state ---------- */
   var proj = m4(), view = m4(), bgView = m4(), cam = new Float32Array(3);
-  var planetModel = m4(), haloModel = m4(), ringModel = m4(), swooshModel = m4();
+  var planetModel = m4(), haloModel = m4(), ringModel = m4();
   var aspect = 1, renderScale = TIERS[0].scale;
   var lookX = 0, lookY = 0, camR = 12.5;
   var parYaw = 0, parPitch = 0, targetParYaw = 0, targetParPitch = 0;
@@ -598,26 +450,6 @@
       p[o++] = ringModel[1] * x + ringModel[5] * d.y + ringModel[9] * z;
       p[o++] = ringModel[2] * x + ringModel[6] * d.y + ringModel[10] * z;
     }
-    for (var m = 0; m < ORBITS.length; m++) {
-      var ob = ORBITS[m], om = orbitMats[m];
-      var ma = ob.phase + t * ob.speed;
-      var mx = Math.cos(ma) * ob.r, mz = Math.sin(ma) * ob.r;
-      p[o++] = om[0] * mx + om[8] * mz;
-      p[o++] = om[1] * mx + om[9] * mz;
-      p[o++] = om[2] * mx + om[10] * mz;
-    }
-    var ca = 1.1 + t * 0.52;
-    for (var k = 0; k < TRAIL_COUNT; k++) {
-      var ta = ca - (k + 1) * 0.03;
-      var tx = Math.cos(ta) * SWOOSH_R, tz = Math.sin(ta) * SWOOSH_R;
-      p[o++] = swooshModel[0] * tx + swooshModel[8] * tz;
-      p[o++] = swooshModel[1] * tx + swooshModel[9] * tz;
-      p[o++] = swooshModel[2] * tx + swooshModel[10] * tz;
-    }
-    var cx = Math.cos(ca) * SWOOSH_R, cz = Math.sin(ca) * SWOOSH_R;
-    p[o++] = swooshModel[0] * cx + swooshModel[8] * cz;
-    p[o++] = swooshModel[1] * cx + swooshModel[9] * cz;
-    p[o++] = swooshModel[2] * cx + swooshModel[10] * cz;
     gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
   }
@@ -648,7 +480,6 @@
     setSystemModel(planetModel, t * 0.10);
     setSystemModel(haloModel, 0);
     setSystemModel(ringModel, 0);
-    setSystemModel(swooshModel, 0);
 
     /* 1. stars */
     gl.useProgram(progPoint);
@@ -660,33 +491,11 @@
     gl.uniform1f(U.point.fade, 1);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.blendFunc(gl.ONE, gl.ONE);
     bindAttrib(0, starPosBuf, 3);
     bindAttrib(1, starColBuf, 4);
     bindAttrib(2, starSizeBuf, 1);
     gl.drawArrays(gl.POINTS, 0, starTotal);
-
-    /* 1b. Orion constellation */
-    gl.useProgram(progLine);
-    gl.uniformMatrix4fv(U.line.proj, false, proj);
-    gl.uniformMatrix4fv(U.line.view, false, bgView);
-    gl.uniform1f(U.line.fade, 1);
-    bindAttrib(0, constLinePosBuf, 3);
-    bindAttrib(1, constLineColBuf, 4);
-    gl.disableVertexAttribArray(2);
-    gl.drawArrays(gl.LINES, 0, constLineTotal);
-
-    gl.useProgram(progPoint);
-    gl.uniformMatrix4fv(U.point.proj, false, proj);
-    gl.uniformMatrix4fv(U.point.view, false, bgView);
-    gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.scale, renderScale);
-    gl.uniform1f(U.point.twinkle, 1);
-    gl.uniform1f(U.point.fade, 1);
-    bindAttrib(0, constPosBuf, 3);
-    bindAttrib(1, constColBuf, 4);
-    bindAttrib(2, constSizeBuf, 1);
-    gl.drawArrays(gl.POINTS, 0, constTotal);
 
     /* 2. planet */
     gl.useProgram(progPlanet);
@@ -712,7 +521,7 @@
     gl.uniformMatrix4fv(U.halo.model, false, haloModel);
     gl.uniform3fv(U.halo.cam, cam);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
     gl.cullFace(gl.FRONT);
     bindAttrib(0, haloPosBuf, 3);
@@ -721,13 +530,13 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, haloIdxBuf);
     gl.drawElements(gl.TRIANGLES, haloGeo.count, gl.UNSIGNED_SHORT, 0);
 
-    /* 4. rings */
+    /* 4. rings (additive glow, clean violet bands) */
     gl.useProgram(progRing);
     gl.uniformMatrix4fv(U.ring.proj, false, proj);
     gl.uniformMatrix4fv(U.ring.view, false, view);
     gl.uniformMatrix4fv(U.ring.model, false, ringModel);
     gl.uniform1f(U.ring.fade, pose.fade);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFunc(gl.ONE, gl.ONE);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
     bindAttrib(0, ringPosBuf, 3);
@@ -736,32 +545,7 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ringIdxBuf);
     gl.drawElements(gl.TRIANGLES, ringGeo.count, gl.UNSIGNED_SHORT, 0);
 
-    /* 5. swoosh ribbon */
-    gl.useProgram(progSwoosh);
-    gl.uniformMatrix4fv(U.swoosh.proj, false, proj);
-    gl.uniformMatrix4fv(U.swoosh.view, false, view);
-    gl.uniformMatrix4fv(U.swoosh.model, false, swooshModel);
-    gl.uniform1f(U.swoosh.fade, pose.fade);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    bindAttrib(0, swooshPosBuf, 3);
-    bindAttrib(1, swooshRBuf, 1);
-    bindAttrib(2, swooshABuf, 1);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, swooshIdxBuf);
-    gl.drawElements(gl.TRIANGLES, swooshGeo.count, gl.UNSIGNED_SHORT, 0);
-
-    /* 6. orbit rings */
-    gl.useProgram(progLine);
-    gl.uniformMatrix4fv(U.line.proj, false, proj);
-    gl.uniformMatrix4fv(U.line.view, false, view);
-    gl.uniform1f(U.line.fade, pose.fade);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    gl.depthMask(false);
-    bindAttrib(0, orbitPosBuf, 3);
-    bindAttrib(1, orbitColBuf, 4);
-    gl.disableVertexAttribArray(2);
-    gl.drawArrays(gl.LINES, 0, orbitLineTotal);
-
-    /* 7. dust, moons, comet */
+    /* 5. dust orbiting in the ring */
     updateDynamic(t);
     gl.useProgram(progPoint);
     gl.uniformMatrix4fv(U.point.proj, false, proj);
@@ -770,7 +554,7 @@
     gl.uniform1f(U.point.scale, renderScale);
     gl.uniform1f(U.point.twinkle, 0);
     gl.uniform1f(U.point.fade, pose.fade);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
     bindAttrib(0, dynPosBuf, 3);
     bindAttrib(1, dynColBuf, 4);
@@ -779,6 +563,7 @@
 
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    syncCallouts();
   }
 
   /* ---------- framing + sizing ---------- */
@@ -815,11 +600,52 @@
 
   /* ---------- scroll-driven pose ---------- */
   var story = document.getElementById("story");
+  var callouts = Array.prototype.slice.call(document.querySelectorAll(".callout"));
+  var pins = Array.prototype.slice.call(document.querySelectorAll(".co-pin"));
+  var wires = Array.prototype.slice.call(document.querySelectorAll(".co-wire"));
+  var wireBase = [], wireFlow = [], wireDot = [];
+  for (var wi = 0; wi < wires.length; wi++) {
+    wireBase.push(wires[wi].querySelector(".co-wire-base"));
+    wireFlow.push(wires[wi].querySelector(".co-wire-flow"));
+    wireDot.push(wires[wi].querySelector(".co-wire-dot"));
+  }
+  /* unit directions from the planet centre to the four surface pins
+     (front-facing quadrant points on the sphere) */
+  var ANCHOR_DIRS = [];
+  var anchorDefs = [[-0.62, 0.50, 0.60], [0.62, 0.50, 0.60], [0.62, -0.50, 0.60], [-0.62, -0.50, 0.60]];
+  for (var ai = 0; ai < anchorDefs.length; ai++) {
+    var ad = anchorDefs[ai], al = Math.sqrt(ad[0] * ad[0] + ad[1] * ad[1] + ad[2] * ad[2]);
+    ANCHOR_DIRS.push([ad[0] / al, ad[1] / al, ad[2] / al]);
+  }
+  var cardRects = [], calloutOn = [], storyVisible = false;
+  function measureCards() {
+    for (var i = 0; i < callouts.length; i++) {
+      var el = callouts[i];
+      cardRects[i] = {
+        left: el.offsetLeft,
+        top: el.offsetTop,
+        right: el.offsetLeft + el.offsetWidth,
+        bottom: el.offsetTop + el.offsetHeight
+      };
+    }
+  }
   function updateScrollTarget() {
     if (!story) { targetPose = poseAt(0.5); return; }
     var r = story.getBoundingClientRect();
-    var span = Math.max(1, r.height - (window.innerHeight || 720));
-    targetPose = poseAt(clamp(-r.top / span, 0, 1));
+    var vh = window.innerHeight || 720;
+    var span = Math.max(1, r.height - vh);
+    var p = clamp(-r.top / span, 0, 1);
+    targetPose = poseAt(p);
+    storyVisible = r.bottom > 0 && r.top < vh;
+    if (storyVisible) measureCards();
+    for (var i = 0; i < callouts.length; i++) {
+      var at = parseFloat(callouts[i].getAttribute("data-at") || "0");
+      var on = p >= at;
+      calloutOn[i] = on;
+      callouts[i].classList.toggle("on", on);
+      if (pins[i]) pins[i].classList.toggle("on", on);
+      if (wires[i]) wires[i].classList.toggle("on", on);
+    }
   }
   function snapPose() {
     pose.scale = targetPose.scale;
@@ -828,6 +654,50 @@
     pose.rot = targetPose.rot;
     pose.tilt = targetPose.tilt;
     pose.fade = targetPose.fade;
+  }
+
+  /* project the surface pins to screen space and draw the wires from each pin
+     to its card. A pin is a 3D point on the front of the planet sphere, so it
+     moves and scales with the planet as it scrolls. */
+  function syncCallouts() {
+    if (!storyVisible || !callouts.length || window.innerWidth <= 960) return;
+    var vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
+    var prad = PLANET_R * 1.01 * pose.scale * fitScale;
+    var pcx = pose.x * fitX, pcy = pose.y * fitScale;
+    for (var i = 0; i < callouts.length; i++) {
+      if (!calloutOn[i]) continue;
+      var a = ANCHOR_DIRS[i] || ANCHOR_DIRS[0];
+      var wx = pcx + a[0] * prad;
+      var wy = pcy + a[1] * prad;
+      var wz = a[2] * prad;
+      var vx = view[0] * wx + view[4] * wy + view[8] * wz + view[12];
+      var vy = view[1] * wx + view[5] * wy + view[9] * wz + view[13];
+      var vz = view[2] * wx + view[6] * wy + view[10] * wz + view[14];
+      var cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12];
+      var cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13];
+      var cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15];
+      if (cw <= 0.0001) continue;
+      var ax = (cx / cw * 0.5 + 0.5) * vw;
+      var ay = (1 - (cy / cw * 0.5 + 0.5)) * vh;
+      if (pins[i]) pins[i].style.transform = "translate3d(" + (ax - 6).toFixed(1) + "px," + (ay - 6).toFixed(1) + "px,0)";
+      var rc = cardRects[i];
+      if (!rc) continue;
+      var leftCard = i === 0 || i === 3;
+      var bx, by;
+      if (leftCard) { bx = rc.right + 4; by = clamp(ay, rc.top + 30, rc.bottom - 26); }
+      else { bx = rc.left - 4; by = clamp(ay, rc.top + 30, rc.bottom - 26); }
+      var dx = bx - ax;
+      var dir = dx >= 0 ? 1 : -1;
+      var p1x = ax, p1y = ay + (by - ay) * 0.55;
+      var p2x = bx - dir * Math.max(36, Math.abs(dx) * 0.45);
+      var d = "M" + ax.toFixed(1) + " " + ay.toFixed(1) +
+        "C" + p1x.toFixed(1) + " " + p1y.toFixed(1) + "," +
+        p2x.toFixed(1) + " " + by.toFixed(1) + "," +
+        bx.toFixed(1) + " " + by.toFixed(1);
+      if (wireBase[i]) wireBase[i].setAttribute("d", d);
+      if (wireFlow[i]) wireFlow[i].setAttribute("d", d);
+      if (wireDot[i]) { wireDot[i].setAttribute("cx", bx.toFixed(1)); wireDot[i].setAttribute("cy", by.toFixed(1)); }
+    }
   }
 
   /* ---------- loop ---------- */

@@ -59,7 +59,7 @@
       <div class="container">
         <div class="hero-copy reveal">
           <div class="hero-kicker">OPEN-SOURCE LUAU EXECUTION · WINDOWS</div>
-          <h1>Write and run Luau<br>on Windows.</h1>
+          <h1><span class="hl-1">Your scripts.</span><br><span class="hl-2">Your workspace.</span></h1>
           <p class="hero-sub">Editor, script hub, Remote Spy and a scriptable in-game overlay in one standalone app. Free under GPL-3.0 — no key system.</p>
           <div class="hero-ctas">
             <a data-ui-download href="https://github.com/Orion-Executor/UI/releases/latest" target="_blank" rel="noopener" class="btn btn-white btn-lg"><svg viewBox="0 0 24 24" fill="currentColor"><path fill="currentColor" d="M12.5535 16.5061C12.4114 16.6615 12.2106 16.75 12 16.75C11.7894 16.75 11.5886 16.6615 11.4465 16.5061L7.44648 12.1311C7.16698 11.8254 7.18822 11.351 7.49392 11.0715C7.79963 10.792 8.27402 10.8132 8.55352 11.1189L11.25 14.0682V3C11.25 2.58579 11.5858 2.25 12 2.25C12.4142 2.25 12.75 2.58579 12.75 3V14.0682L15.4465 11.1189C15.726 10.8132 16.2004 10.792 16.5061 11.0715C16.8118 11.351 16.833 11.8254 16.5535 12.1311L12.5535 16.5061Z"/><path fill="currentColor" d="M3.75 15C3.75 14.5858 3.41422 14.25 3 14.25C2.58579 14.25 2.25 14.5858 2.25 15V15.0549C2.24998 16.4225 2.24996 17.5248 2.36652 18.3918C2.48754 19.2919 2.74643 20.0497 3.34835 20.6516C3.95027 21.2536 4.70814 21.5125 5.60825 21.6335C6.47522 21.75 7.57754 21.75 8.94513 21.75H15.0549C16.4225 21.75 17.5248 21.75 18.3918 21.6335C19.2919 21.5125 20.0497 21.2536 20.6517 20.6516C21.2536 20.0497 21.5125 19.2919 21.6335 18.3918C21.75 17.5248 21.75 16.4225 21.75 15.0549V15C21.75 14.5858 21.4142 14.25 21 14.25C20.5858 14.25 20.25 14.5858 20.25 15C20.25 16.4354 20.2484 17.4365 20.1469 18.1919C20.0482 18.9257 19.8678 19.3142 19.591 19.591C19.3142 19.8678 18.9257 20.0482 18.1919 20.1469C17.4365 20.2484 16.4354 20.25 15 20.25H9C7.56459 20.25 6.56347 20.2484 5.80812 20.1469C5.07435 20.0482 4.68577 19.8678 4.40901 19.591C4.13225 19.3142 3.9518 18.9257 3.85315 18.1919C3.75159 17.4365 3.75 16.4354 3.75 15Z"/></svg> Download OrionUI.exe</a>
@@ -76,60 +76,51 @@
       <div class="scroll-cue" aria-hidden="true">Scroll to explore <span>↓</span></div>
     </section>
 
-    <!-- SCROLL STORY -->
+    <!-- SCROLL STORY: planet rotates, callout pins attach to its surface -->
     <section class="story" id="story">
-      <div class="chapter">
-        <div class="chapter-card left reveal">
-          <div class="eyebrow">01 / REMOTE SPY</div>
-          <h2>See every remote call.</h2>
-          <p>A native C++ watcher records every remote call with method, arguments and origin. Filter by direction or remote, block or ignore individual remotes, export to HTML, or turn any call into a ready-to-run hook. Remote Spy stays off until you enable it.</p>
-          <div class="cell-pills">
-            <span class="api-tag">Live hook</span>
-            <span class="api-tag">Direction filter</span>
-            <span class="api-tag">Block / ignore</span>
-            <span class="api-tag">Explorer · 25k nodes</span>
+      <div class="story-stage">
+        <div class="co-fx" aria-hidden="true">
+          <div class="co-pin" data-i="0"><span class="co-ring"></span><span class="co-core"></span></div>
+          <div class="co-pin" data-i="1"><span class="co-ring"></span><span class="co-core"></span></div>
+          <div class="co-pin" data-i="2"><span class="co-ring"></span><span class="co-core"></span></div>
+          <div class="co-pin" data-i="3"><span class="co-ring"></span><span class="co-core"></span></div>
+          <svg class="co-wires" width="100%" height="100%">
+            <g class="co-wire" data-i="0"><path class="co-wire-base"/><path class="co-wire-flow"/><circle class="co-wire-dot" r="3.2"/></g>
+            <g class="co-wire" data-i="1"><path class="co-wire-base"/><path class="co-wire-flow"/><circle class="co-wire-dot" r="3.2"/></g>
+            <g class="co-wire" data-i="2"><path class="co-wire-base"/><path class="co-wire-flow"/><circle class="co-wire-dot" r="3.2"/></g>
+            <g class="co-wire" data-i="3"><path class="co-wire-base"/><path class="co-wire-flow"/><circle class="co-wire-dot" r="3.2"/></g>
+          </svg>
+        </div>
+
+        <div class="callout tl" data-at="0.08" data-i="0">
+          <div class="co-text">
+            <span class="co-kicker"><i>01</i>Native runtime</span>
+            <span class="co-title">Remote Spy &amp; Explorer</span>
+            <span class="co-desc">Native C++ remote watcher, filter, block, export hooks and DataModel explorer.</span>
           </div>
         </div>
-      </div>
 
-      <div class="chapter">
-        <div class="chapter-card right reveal">
-          <div class="eyebrow">02 / DRAWING &amp; SHADERS</div>
-          <h2>Your own overlay, in Luau.</h2>
-          <p>Drawing and per-frame DrawingImmediate paint callbacks, custom TTF/OTF fonts via DrawFont.Register, and real HLSL Shader objects compiled with D3DCompile in a dedicated D3D11 pass. Scripts can open their own tracked ImGui windows with chained builders.</p>
-          <div class="cell-code">
-            <div><span class="tk-kw">local</span> shader = Drawing.new(<span class="tk-str">"Shader"</span>)</div>
-            <div>shader.ShaderCode = <span class="tk-str">[[ /* HLSL pixel pass */ ]]</span></div>
-            <div><span class="tk-kw">local</span> win = imgui.create(<span class="tk-str">"My Panel"</span>)</div>
+        <div class="callout tr" data-at="0.30" data-i="1">
+          <div class="co-text">
+            <span class="co-kicker"><i>02</i>Rendering</span>
+            <span class="co-title">Drawing, HLSL &amp; Lua ImGui</span>
+            <span class="co-desc">Per-frame paint callbacks, custom fonts, D3D11 pixel shaders and script-owned ImGui windows.</span>
           </div>
         </div>
-      </div>
 
-      <div class="chapter">
-        <div class="chapter-card left reveal">
-          <div class="eyebrow">03 / CLOSURES &amp; ACTORS</div>
-          <h2>Hook the VM, cross the boundary.</h2>
-          <p>hookfunction, hookmetamethod, hookproto, newcclosure and clonefunction — plus run_on_actor, run_on_thread and LuaStateProxy to execute inside other VMs with shared events and comm channels. Runs at identity 8 with full thread and Proto capabilities.</p>
-          <div class="cell-pills">
-            <span class="api-tag">hookmetamethod</span>
-            <span class="api-tag">hookproto</span>
-            <span class="api-tag">clonefunction</span>
-            <span class="api-tag">run_on_actor</span>
-            <span class="api-tag">LuaStateProxy</span>
+        <div class="callout br" data-at="0.54" data-i="2">
+          <div class="co-text">
+            <span class="co-kicker"><i>03</i>Hooks</span>
+            <span class="co-title">Closures, hooks &amp; actors</span>
+            <span class="co-desc">hookmetamethod, hookproto, clonefunction, run_on_actor and LuaStateProxy.</span>
           </div>
         </div>
-      </div>
 
-      <div class="chapter">
-        <div class="chapter-card right reveal">
-          <div class="eyebrow">04 / MCP SERVER</div>
-          <h2>Let your AI assistant drive the client.</h2>
-          <p>Orion ships a built-in MCP server over Streamable HTTP with bearer-token auth and rate limiting. Claude can inspect instances, push scripts, read Output and profile execution directly.</p>
-          <div class="cell-pills">
-            <span class="api-tag">claude mcp add</span>
-            <span class="api-tag">get_api_manifest</span>
-            <span class="api-tag">120 req/s</span>
-            <span class="api-tag">Off by default</span>
+        <div class="callout bl" data-at="0.78" data-i="3">
+          <div class="co-text">
+            <span class="co-kicker"><i>04</i>Automation</span>
+            <span class="co-title">MCP server</span>
+            <span class="co-desc">Streamable HTTP with bearer-token auth, rate limiting and get_api_manifest.</span>
           </div>
         </div>
       </div>
