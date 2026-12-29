@@ -1,9 +1,11 @@
-/* Orion — full-screen 3D cosmos background.
-   A ringed planet echoing the Orion mark, with orbiting dust and a clean
-   starfield. The planet rises from the hero horizon, moves to centre and
-   rotates with scroll; callout pins are projected from points on its surface.
-   Raw WebGL1, no dependencies. Built for weak machines: renders at a reduced
-   resolution, drops quality automatically when frames get slow, pauses when the
+/* Orion — full-screen ASCII black-hole background.
+   Inspired by the first black-hole simulation look (Luminet, 1978): a dark
+   event horizon wrapped by a glowing violet accretion ring, rendered as a
+   dithered ASCII character grid. The black hole rises from the hero horizon,
+   moves to centre and the disk swirls as chapters scroll into view; callout
+   pins are projected around the event horizon.
+   Canvas 2D only, no WebGL, no dependencies. Built for weak machines: one
+   cheap fillText per visible character cell, no blur filters, pauses when the
    tab is hidden, and can be frozen with the motion toggle. */
 (function () {
   "use strict";
@@ -19,38 +21,44 @@
     document.documentElement.classList.add("no-gl");
   }
 
-  var gl = null;
+  var ctx = null;
   try {
-    var ctxOpts = {
-      alpha: true, antialias: false, depth: true, stencil: false,
-      premultipliedAlpha: true, preserveDrawingBuffer: false,
-      powerPreference: "low-power"
-    };
-    gl = canvas.getContext("webgl", ctxOpts) || canvas.getContext("experimental-webgl", ctxOpts);
-  } catch (e) { gl = null; }
-  if (!gl) { fallback(); return; }
+    ctx = canvas.getContext("2d", { alpha: true });
+  } catch (e) { ctx = null; }
+  if (!ctx) { fallback(); return; }
 
   /* ---------- constants ---------- */
   var TAU = Math.PI * 2;
   var FOV = 34 * Math.PI / 180;
   var PLANET_R = 0.88;
-  var HALO_R = 1.0;
-  var RING_IN = 1.16, RING_OUT = 1.74;
-  var TILT_Z = -0.32, TILT_X = 0.34;
-  var STAR_COUNT = 900;
-  var DUST_COUNT = 180;
-  var MAX_BUFFER_W = 1680;
+  var RING_IN = 1.02, RING_OUT = 2.20;
+  var DISK_IN = 1.16, DISK_OUT = 2.65;
+  var DISK_COS = 0.32, DISK_PHI = -0.14;
+  var TILT_Z = -0.18, TILT_X = 0.30;
+  var STAR_COUNT = 110;
+  var RAMP = " .:-=+*x#%@";
+  var STAR_CHARS = ".`',";
 
-  /* quality tiers: render scale (buffer px per CSS px) and frame cap */
-  var TIERS = [
-    { scale: 0.8, fps: 60 },
-    { scale: 0.62, fps: 45 },
-    { scale: 0.45, fps: 30 }
+  /* palette: deep indigo -> violet -> pale lavender highlight */
+  var PLASMA_STOPS = [
+    [30, 16, 72], [64, 38, 140], [100, 64, 205], [142, 96, 250],
+    [176, 132, 255], [208, 178, 255], [244, 232, 255]
   ];
-  var tier = 0;
+  var PLASMA_COLORS = [];
+  for (var pc = 0; pc < 16; pc++) {
+    var pt = pc / 15 * (PLASMA_STOPS.length - 1);
+    var p0 = Math.floor(pt), p1 = Math.min(PLASMA_STOPS.length - 1, p0 + 1);
+    var pf = pt - p0;
+    var c0 = PLASMA_STOPS[p0], c1 = PLASMA_STOPS[p1];
+    var pr = Math.round(c0[0] + (c1[0] - c0[0]) * pf);
+    var pg = Math.round(c0[1] + (c1[1] - c0[1]) * pf);
+    var pb = Math.round(c0[2] + (c1[2] - c0[2]) * pf);
+    PLASMA_COLORS.push("rgba(" + pr + "," + pg + "," + pb + "," + (0.82 + 0.17 * (pc / 15)).toFixed(2) + ")");
+  }
+  var STAR_COLORS = ["rgb(126, 118, 176)", "rgb(170, 162, 230)", "rgb(96, 90, 148)"];
 
   /* ---------- deterministic random ---------- */
-  var seed = 20261228;
+  var seed = 20261229;
   function rnd() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -113,18 +121,25 @@
     out[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
     return out;
   }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function smoothstep(a, b, x) {
+    var t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
 
-  /* scroll-driven pose: the planet rises from the hero horizon, moves to screen
-     center and rotates as each feature chapter scrolls into view */
+  /* scroll-driven pose: the black hole rises from the hero horizon, moves to
+     screen center and the accretion disk swirls as chapters scroll into view */
   var KF = [
-    /* p, scale, x, y, rot, tilt, fade */
-    [0.00, 2.62, 0.00, -2.16, 0.00, 0.00, 1.00],
-    [0.14, 1.08, 0.16, 0.02, 0.78, -0.10, 1.00],
-    [0.38, 1.04, -0.12, 0.02, 1.78, 0.14, 1.00],
-    [0.62, 1.00, 0.12, 0.00, 2.78, -0.12, 1.00],
-    [0.85, 0.96, -0.08, 0.00, 3.65, 0.08, 1.00],
-    [1.00, 0.88, 0.00, -0.08, 4.25, 0.00, 1.00]
+    /* p, scale, x, y, rot, tilt, fade — story chapters (p = 0 at story top) */
+    [0.00, 1.66, 0.00, 0.00, 0.78, -0.10, 1.00],
+    [0.24, 1.62, 0.00, 0.00, 1.78, 0.14, 1.00],
+    [0.48, 1.57, 0.00, 0.00, 2.78, -0.12, 1.00],
+    [0.74, 1.53, 0.00, 0.00, 3.65, 0.08, 1.00],
+    [1.00, 1.41, 0.00, 0.00, 4.25, 0.00, 1.00]
   ];
+  /* Starting pose at the top of the hero: small and low, then smoothly
+     approaches the story-start pose as the hero scrolls away. */
+  var HERO_POSE = { scale: 1.46, x: 0.00, y: -1.95, rot: -0.25, tilt: 0.00, fade: 1.00 };
   function sstep(t) { return t * t * (3 - 2 * t); }
   function poseAt(p) {
     var a = KF[0], b = KF[KF.length - 1];
@@ -143,480 +158,344 @@
   }
   var pose = poseAt(0), targetPose = poseAt(0);
   var fitScale = 1, fitX = 1;
-  function setSystemModel(out, spin) {
-    rotZ(tmpA, TILT_Z + pose.tilt * 0.35);
-    rotX(tmpB, TILT_X + pose.tilt);
-    mul(tmpC, tmpA, tmpB);
-    rotY(tmpA, pose.rot + spin);
-    mul(tmpD, tmpC, tmpA);
-    scaleMat(tmpC, pose.scale * fitScale);
-    mul(tmpA, tmpD, tmpC);
-    trans(tmpB, pose.x * fitX, pose.y * fitScale, 0);
-    mul(out, tmpB, tmpA);
-    return out;
-  }
 
-  /* ---------- shaders ---------- */
-  function compile(type, src) {
-    var sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      var log = gl.getShaderInfoLog(sh);
-      gl.deleteShader(sh);
-      throw new Error("cosmos shader: " + log);
-    }
-    return sh;
-  }
-  function makeProgram(vsSrc, fsSrc, attribs) {
-    var vs = compile(gl.VERTEX_SHADER, vsSrc);
-    var fs = compile(gl.FRAGMENT_SHADER, fsSrc);
-    var p = gl.createProgram();
-    gl.attachShader(p, vs);
-    gl.attachShader(p, fs);
-    for (var i = 0; i < attribs.length; i++) gl.bindAttribLocation(p, i, attribs[i]);
-    gl.linkProgram(p);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("cosmos link: " + gl.getProgramInfoLog(p));
-    return p;
-  }
-
-  var VS_POINT = `
-    attribute vec3 aPos;
-    attribute vec4 aCol;
-    attribute float aSize;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    uniform float uTime;
-    uniform float uScale;
-    uniform float uTwinkle;
-    varying vec4 vCol;
-    void main() {
-      vec4 mv = uView * vec4(aPos, 1.0);
-      gl_Position = uProj * mv;
-      float ph = aPos.x * 12.9898 + aPos.y * 78.233 + aPos.z * 37.719;
-      float tw = mix(1.0, 0.52 + 0.48 * sin(uTime * 1.5 + ph), uTwinkle);
-      float sc = clamp(30.0 / max(1.0, -mv.z), 0.5, 5.0);
-      gl_PointSize = max(1.5, aSize * uScale * sc);
-      vCol = vec4(aCol.rgb, aCol.a * tw);
-    }`;
-  var FS_POINT = `
-    precision mediump float;
-    varying vec4 vCol;
-    uniform float uFade;
-    void main() {
-      vec2 d = gl_PointCoord - vec2(0.5);
-      float r = length(d);
-      if (r > 0.5) discard;
-      float a = 1.0 - smoothstep(0.0, 0.5, r);
-      a = a * a * vCol.a * uFade;
-      gl_FragColor = vec4(vCol.rgb * a, a);
-    }`;
-
-  var VS_SURFACE = `
-    attribute vec3 aPos;
-    attribute vec3 aNor;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    uniform mat4 uModel;
-    varying vec3 vNor;
-    varying vec3 vPos;
-    varying vec3 vLoc;
-    void main() {
-      vec4 wp = uModel * vec4(aPos, 1.0);
-      vPos = wp.xyz;
-      vNor = (uModel * vec4(aNor, 0.0)).xyz;
-      vLoc = aNor;
-      gl_Position = uProj * uView * wp;
-    }`;
-  var FS_PLANET = `
-    precision mediump float;
-    varying vec3 vNor;
-    varying vec3 vPos;
-    varying vec3 vLoc;
-    uniform vec3 uCam;
-    uniform float uTime;
-    void main() {
-      vec3 n = normalize(vNor);
-      vec3 v = normalize(uCam - vPos);
-      vec3 l = normalize(vec3(-0.82, 0.52, 0.44));
-      float ndl = dot(n, l);
-      float diff = max(ndl, 0.0);
-      float wrap = max(ndl * 0.5 + 0.5, 0.0);
-      float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
-      float y = vLoc.y;
-      float swirl = sin(y * 5.0 - vLoc.x * 2.2 + vLoc.z * 1.6 + uTime * 0.05);
-      float bands = sin(y * 15.0 + swirl * 0.95 + sin(vLoc.x * 3.0 + vLoc.z * 2.4) * 0.55) * 0.5 + 0.5;
-      float fine = sin(y * 37.0 + vLoc.x * 7.0 - vLoc.z * 4.0 + uTime * 0.03) * 0.5 + 0.5;
-      float storm = smoothstep(0.60, 0.86, sin(y * 4.0 + vLoc.x * 2.6 + uTime * 0.04) * 0.5 + 0.5);
-      vec3 deep = vec3(0.022, 0.026, 0.085);
-      vec3 mid = vec3(0.080, 0.082, 0.240);
-      vec3 lite = vec3(0.270, 0.250, 0.670);
-      vec3 pale = vec3(0.620, 0.600, 0.930);
-      vec3 base = mix(deep, mid, bands);
-      base = mix(base, lite, smoothstep(0.52, 0.92, bands * 0.68 + fine * 0.32) * 0.80);
-      base = mix(base, pale, storm * 0.16 + smoothstep(0.88, 1.0, fine) * 0.22);
-      vec3 col = base * (0.035 + 1.18 * diff + 0.12 * wrap);
-      col += vec3(0.44, 0.42, 1.00) * rim * 0.95;
-      col += vec3(0.22, 0.25, 0.62) * pow(wrap, 4.0) * 0.10;
-      gl_FragColor = vec4(col, 1.0);
-    }`;
-  var FS_HALO = `
-    precision mediump float;
-    varying vec3 vNor;
-    varying vec3 vPos;
-    varying vec3 vLoc;
-    uniform vec3 uCam;
-    uniform float uTime;
-    void main() {
-      vec3 n = normalize(vNor);
-      vec3 v = normalize(uCam - vPos);
-      float k = abs(dot(n, v));
-      float f = smoothstep(0.02, 0.36, k) * (1.0 - smoothstep(0.40, 0.52, k));
-      vec3 col = mix(vec3(0.36, 0.34, 0.98), vec3(0.58, 0.55, 1.0), f);
-      float a = f * 0.34;
-      gl_FragColor = vec4(col * a, a);
-    }`;
-
-  var VS_RING = `
-    attribute vec3 aPos;
-    attribute float aR;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    uniform mat4 uModel;
-    varying float vR;
-    void main() {
-      vR = aR;
-      gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
-    }`;
-  var FS_RING = `
-    precision mediump float;
-    varying float vR;
-    uniform float uFade;
-    void main() {
-      float b1 = sin(vR * 26.0 + 0.6) * 0.5 + 0.5;
-      float b2 = sin(vR * 8.5 - 1.2) * 0.5 + 0.5;
-      float band = smoothstep(0.34, 0.92, b1 * 0.62 + b2 * 0.38);
-      float edge = smoothstep(0.0, 0.14, vR) * (1.0 - smoothstep(0.80, 1.0, vR));
-      float gap = 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.045, abs(vR - 0.56)));
-      float dens = (0.04 + 0.34 * band) * edge * gap * 0.50 * uFade;
-      vec3 col = mix(vec3(0.34, 0.32, 0.98), vec3(0.62, 0.58, 1.00), band);
-      gl_FragColor = vec4(col * dens, dens);
-    }`;
-
-  /* ---------- programs ---------- */
-  var progPoint, progPlanet, progHalo, progRing;
-  try {
-    progPoint = makeProgram(VS_POINT, FS_POINT, ["aPos", "aCol", "aSize"]);
-    progPlanet = makeProgram(VS_SURFACE, FS_PLANET, ["aPos", "aNor"]);
-    progHalo = makeProgram(VS_SURFACE, FS_HALO, ["aPos", "aNor"]);
-    progRing = makeProgram(VS_RING, FS_RING, ["aPos", "aR"]);
-  } catch (err) {
-    fallback();
-    return;
-  }
-
-  function loc(p, n) { return gl.getUniformLocation(p, n); }
-  var U = {
-    point: { proj: loc(progPoint, "uProj"), view: loc(progPoint, "uView"), time: loc(progPoint, "uTime"), scale: loc(progPoint, "uScale"), twinkle: loc(progPoint, "uTwinkle"), fade: loc(progPoint, "uFade") },
-    planet: { proj: loc(progPlanet, "uProj"), view: loc(progPlanet, "uView"), model: loc(progPlanet, "uModel"), cam: loc(progPlanet, "uCam"), time: loc(progPlanet, "uTime") },
-    halo: { proj: loc(progHalo, "uProj"), view: loc(progHalo, "uView"), model: loc(progHalo, "uModel"), cam: loc(progHalo, "uCam") },
-    ring: { proj: loc(progRing, "uProj"), view: loc(progRing, "uView"), model: loc(progRing, "uModel"), fade: loc(progRing, "uFade") }
-  };
-
-  /* ---------- buffers ---------- */
-  function makeBuffer(data, usage) {
-    var b = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, b);
-    gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW);
-    return b;
-  }
-  function idxBuffer(idx) {
-    var b = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    return b;
-  }
-  function bindAttrib(locIdx, buf, size) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.enableVertexAttribArray(locIdx);
-    gl.vertexAttribPointer(locIdx, size, gl.FLOAT, false, 0, 0);
-  }
-
-  function buildSphere(radius, seg, rings) {
-    var pos = [], nor = [], idx = [];
-    for (var y = 0; y <= rings; y++) {
-      var theta = (y / rings) * Math.PI;
-      var st = Math.sin(theta), ct = Math.cos(theta);
-      for (var x = 0; x <= seg; x++) {
-        var phi = (x / seg) * TAU;
-        var px = Math.cos(phi) * st, py = ct, pz = Math.sin(phi) * st;
-        pos.push(px * radius, py * radius, pz * radius);
-        nor.push(px, py, pz);
-      }
-    }
-    for (var r = 0; r < rings; r++) {
-      for (var c = 0; c < seg; c++) {
-        var a = r * (seg + 1) + c, b = a + seg + 1;
-        idx.push(a, a + 1, b, b, a + 1, b + 1);
-      }
-    }
-    return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint16Array(idx), count: idx.length };
-  }
-  function buildAnnulus(inner, outer, seg) {
-    var pos = [], rr = [], idx = [];
-    for (var i = 0; i <= seg; i++) {
-      var a = (i / seg) * TAU, c = Math.cos(a), s = Math.sin(a);
-      pos.push(c * inner, 0, s * inner); rr.push(0);
-      pos.push(c * outer, 0, s * outer); rr.push(1);
-    }
-    for (var j = 0; j < seg; j++) {
-      var k = j * 2;
-      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-    }
-    return { pos: new Float32Array(pos), rr: new Float32Array(rr), idx: new Uint16Array(idx), count: idx.length };
-  }
-  var planetGeo = buildSphere(PLANET_R, 48, 30);
-  var haloGeo = buildSphere(HALO_R, 32, 20);
-  var ringGeo = buildAnnulus(RING_IN, RING_OUT, 144);
-
-  var planetPosBuf = makeBuffer(planetGeo.pos), planetNorBuf = makeBuffer(planetGeo.nor), planetIdxBuf = idxBuffer(planetGeo.idx);
-  var haloPosBuf = makeBuffer(haloGeo.pos), haloNorBuf = makeBuffer(haloGeo.nor), haloIdxBuf = idxBuffer(haloGeo.idx);
-  var ringPosBuf = makeBuffer(ringGeo.pos), ringRBuf = makeBuffer(ringGeo.rr), ringIdxBuf = idxBuffer(ringGeo.idx);
-
-  /* ---------- stars + Orion constellation ---------- */
-  var starPosArr = [], starColArr = [], starSizeArr = [];
+  /* ---------- stars ---------- */
+  var stars = [];
   for (var si = 0; si < STAR_COUNT; si++) {
-    var u = rnd() * 2 - 1, ang = rnd() * TAU, sr = Math.sqrt(1 - u * u);
-    var dist = 18 + rnd() * 20;
-    starPosArr.push(sr * Math.cos(ang) * dist, u * dist * 0.85, sr * Math.sin(ang) * dist);
-    var pick = rnd(), r = 0.88, g = 0.90, b = 1.0;
-    if (pick >= 0.62 && pick < 0.80) { r = 0.70; g = 0.68; b = 1.0; }
-    else if (pick >= 0.80 && pick < 0.92) { r = 0.62; g = 0.80; b = 1.0; }
-    else if (pick >= 0.92) { r = 1.0; g = 0.86; b = 0.70; }
-    starColArr.push(r, g, b, 0.5 + rnd() * 0.5);
-    starSizeArr.push(1.0 + Math.pow(rnd(), 2.2) * 3.0);
+    stars.push({
+      u: rnd(),
+      v: rnd(),
+      ch: STAR_CHARS.charAt(Math.floor(rnd() * STAR_CHARS.length)),
+      a: 0.14 + rnd() * 0.48,
+      ph: rnd() * TAU,
+      sp: 0.4 + rnd() * 1.5,
+      col: Math.floor(rnd() * STAR_COLORS.length)
+    });
   }
-  var starPosBuf = makeBuffer(new Float32Array(starPosArr));
-  var starColBuf = makeBuffer(new Float32Array(starColArr));
-  var starSizeBuf = makeBuffer(new Float32Array(starSizeArr));
-  var starTotal = starPosArr.length / 3;
-
-  /* ---------- dynamic points: dust orbiting in the ring ---------- */
-  var dust = [];
-  for (var di = 0; di < DUST_COUNT; di++) {
-    var dr = RING_IN + Math.pow(rnd(), 0.9) * (RING_OUT - RING_IN);
-    var dc = rnd();
-    var dcol;
-    if (dc < 0.5) dcol = [0.86, 0.85, 1.0];
-    else if (dc < 0.8) dcol = [0.64, 0.62, 1.0];
-    else dcol = [0.55, 0.68, 1.0];
-    dust.push({ r: dr, y: (rnd() - 0.5) * 0.025, a0: rnd() * TAU, speed: 0.20 * Math.pow(1.6 / dr, 1.5), size: 0.5 + rnd() * 0.95, col: dcol, alpha: 0.28 + rnd() * 0.5 });
-  }
-  var dynColArr = [], dynSizeArr = [];
-  for (var d1 = 0; d1 < dust.length; d1++) {
-    dynColArr.push(dust[d1].col[0], dust[d1].col[1], dust[d1].col[2], dust[d1].alpha);
-    dynSizeArr.push(dust[d1].size);
-  }
-  var DYN_TOTAL = dynSizeArr.length;
-  var dynPosArr = new Float32Array(DYN_TOTAL * 3);
-  var dynPosBuf = makeBuffer(dynPosArr, gl.DYNAMIC_DRAW);
-  var dynColBuf = makeBuffer(new Float32Array(dynColArr));
-  var dynSizeBuf = makeBuffer(new Float32Array(dynSizeArr));
 
   /* ---------- state ---------- */
-  var proj = m4(), view = m4(), bgView = m4(), cam = new Float32Array(3);
-  var planetModel = m4(), haloModel = m4(), ringModel = m4();
-  var aspect = 1, renderScale = TIERS[0].scale;
-  var lookX = 0, lookY = 0, camR = 12.5;
+  var proj = m4(), view = m4();
+  var aspect = 1, camR = 8.0;
+  var lookX = 0, lookY = 0;
   var parYaw = 0, parPitch = 0, targetParYaw = 0, targetParPitch = 0;
   var raf = 0, running = false, paused = false;
   var t0 = nowMs();
   var lastNow = 0, lastDraw = 0;
-  var frameAcc = 0, frameCount = 0, warmup = 0;
   var currentT = 0;
+  var viewW = 1280, viewH = 720, dpr = 1;
+  var grid = { cols: 0, rows: 0, cw: 10, ch: 15, font: "600 14px 'Geist Mono', Consolas, monospace" };
+  var wpoint = [0, 0, 0];
+  var pCenter = { x: 0, y: 0, vz: 0, ok: false };
+  var pEdge = { x: 0, y: 0, vz: 0, ok: false };
+  var pPoint = { x: 0, y: 0, vz: 0, ok: false };
+  var holeX = 0, holeY = 0, holeR = 0;
+  var atlas = null, atlasCtx = null, atlasKey = "";
+  var diskFront = [];
 
   function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
-  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-  function updateDynamic(t) {
-    var p = dynPosArr, o = 0;
-    for (var i = 0; i < dust.length; i++) {
-      var d = dust[i];
-      var a = d.a0 + t * d.speed;
-      var x = Math.cos(a) * d.r, z = Math.sin(a) * d.r;
-      p[o++] = ringModel[0] * x + ringModel[4] * d.y + ringModel[8] * z;
-      p[o++] = ringModel[1] * x + ringModel[5] * d.y + ringModel[9] * z;
-      p[o++] = ringModel[2] * x + ringModel[6] * d.y + ringModel[10] * z;
+  function projectTo(wx, wy, wz, out) {
+    var vx = view[0] * wx + view[4] * wy + view[8] * wz + view[12];
+    var vy = view[1] * wx + view[5] * wy + view[9] * wz + view[13];
+    var vz = view[2] * wx + view[6] * wy + view[10] * wz + view[14];
+    var cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12];
+    var cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13];
+    var cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15];
+    if (cw <= 0.0001) { out.ok = false; return out; }
+    out.x = (cx / cw * 0.5 + 0.5) * viewW;
+    out.y = (1 - (cy / cw * 0.5 + 0.5)) * viewH;
+    out.vz = vz;
+    out.ok = true;
+    return out;
+  }
+  function viewZ(wx, wy, wz) {
+    return view[2] * wx + view[6] * wy + view[10] * wz + view[14];
+  }
+
+  /* ---------- ASCII renderer ---------- */
+  function drawStars(t) {
+    var cols = grid.cols, rows = grid.rows, cw = grid.cw, ch = grid.ch;
+    var lastCol = -1, lastAlpha = -1;
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var col = Math.floor(s.u * cols);
+      var row = Math.floor(s.v * rows);
+      if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+      var tw = 0.55 + 0.45 * Math.sin(t * s.sp + s.ph);
+      var alpha = s.a * tw;
+      if (alpha < 0.06) continue;
+      if (s.col !== lastCol) {
+        ctx.fillStyle = STAR_COLORS[s.col];
+        lastCol = s.col;
+      }
+      if (alpha !== lastAlpha) {
+        ctx.globalAlpha = alpha;
+        lastAlpha = alpha;
+      }
+      ctx.fillText(s.ch, (col + 0.5) * cw, (row + 0.5) * ch);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
+    ctx.globalAlpha = 1;
+  }
+
+  function updateHole() {
+    var cxw = pose.x * fitX, cyw = pose.y * fitScale;
+    var s = pose.scale * fitScale;
+    if (s <= 0.001) { holeR = 0; return false; }
+    projectTo(cxw, cyw, 0, pCenter);
+    projectTo(cxw + PLANET_R * s, cyw, 0, pEdge);
+    if (!pCenter.ok || !pEdge.ok) { holeR = 0; return false; }
+    holeX = pCenter.x;
+    holeY = pCenter.y;
+    holeR = Math.hypot(pEdge.x - holeX, pEdge.y - holeY);
+    return holeR > 3;
+  }
+
+  /* Pre-render every (glyph, colour) pair once into an offscreen atlas.
+     Per-cell rendering then becomes a plain 1:1 drawImage blit instead of
+     thousands of fillText calls per frame. */
+  function ensureAtlas() {
+    var key = grid.cw + "x" + grid.ch + "|" + grid.font;
+    if (atlas && atlasKey === key) return;
+    atlasKey = key;
+    var glyphs = RAMP.length;
+    var colors = PLASMA_COLORS.length;
+    var aw = grid.cw * glyphs, ah = grid.ch * colors;
+    atlas = document.createElement("canvas");
+    atlas.width = aw;
+    atlas.height = ah;
+    atlasCtx = atlas.getContext("2d");
+    atlasCtx.font = grid.font;
+    atlasCtx.textAlign = "center";
+    atlasCtx.textBaseline = "middle";
+    for (var ci = 0; ci < colors; ci++) {
+      atlasCtx.fillStyle = PLASMA_COLORS[ci];
+      for (var gi = 1; gi < glyphs; gi++) {
+        atlasCtx.fillText(RAMP.charAt(gi), gi * grid.cw + grid.cw / 2, ci * grid.ch + grid.ch / 2);
+      }
+    }
+  }
+  function putGlyph(gi, ci, col, row) {
+    ctx.drawImage(atlas, gi * grid.cw, ci * grid.ch, grid.cw, grid.ch,
+      col * grid.cw, row * grid.ch, grid.cw, grid.ch);
+  }
+
+  /* Direct image of the thin accretion disk: a tilted 3D plane seen at a
+     steep inclination. One pass computes both halves: the back half is blitted
+     immediately (the black shadow later hides the overlap), while front cells
+     are queued and drawn after the horizon + lensing. */
+  function drawDiskPass(t) {
+    diskFront.length = 0;
+    if (holeR <= 3) return;
+    var cols = grid.cols, rows = grid.rows, cw = grid.cw, ch = grid.ch;
+    var R = holeR, sx = holeX, sy = holeY;
+    var cosI = DISK_COS, ca = Math.cos(DISK_PHI), sa = Math.sin(DISK_PHI);
+    var extX = DISK_OUT * R * Math.hypot(ca, cosI * sa) + 2;
+    var extY = DISK_OUT * R * Math.hypot(sa, cosI * ca) + 2;
+    var minCol = Math.max(0, Math.floor((sx - extX) / cw));
+    var maxCol = Math.min(cols - 1, Math.ceil((sx + extX) / cw));
+    var minRow = Math.max(0, Math.floor((sy - extY) / ch));
+    var maxRow = Math.min(rows - 1, Math.ceil((sy + extY) / ch));
+    if (minCol > maxCol || minRow > maxRow) return;
+
+    var rampMax = RAMP.length - 1;
+    var colorMax = PLASMA_COLORS.length - 1;
+
+    for (var row = minRow; row <= maxRow; row++) {
+      var y = (row + 0.5) * ch;
+      var ny = -(y - sy) / R;
+      var ny2 = ny * ny;
+      for (var col = minCol; col <= maxCol; col++) {
+        var x = (col + 0.5) * cw;
+        var nx = (x - sx) / R;
+        var u = nx * ca + ny * sa;
+        var v = (nx * sa - ny * ca) / cosI;
+        var isFront = v > 0;
+        if (!isFront && nx * nx + ny2 < 0.985) continue;
+        var d = Math.sqrt(u * u + v * v);
+        if (d < DISK_IN || d > DISK_OUT) continue;
+
+        var theta = Math.atan2(v, u);
+        var radial = smoothstep(DISK_IN, DISK_IN + 0.10, d) *
+          (1.0 - 0.40 * smoothstep(DISK_IN + 0.35, DISK_OUT, d));
+        var innerGlow = 1.0 - smoothstep(DISK_IN, DISK_IN + 0.28, d);
+        var sw = Math.sin(theta * 2.0 + d * 4.6 - t * 0.35) * 1.05
+          + Math.sin(theta * 4.0 - d * 7.0 + t * 0.22) * 0.5;
+        var f1 = Math.sin(d * 13.0 + sw + t * 0.15);
+        var f2 = Math.sin(d * 6.0 - theta * 2.0 - t * 0.10);
+        var f3 = Math.sin(d * 24.0 + theta * 5.0 + t * 0.08);
+        var bands = 0.52 + 0.28 * f1 + 0.20 * f2 + 0.10 * f3;
+        bands = smoothstep(0.08, 0.78, bands);
+        var beaming = 0.70 + 0.30 * clamp(-u / (d + 0.0001), -1, 1);
+        var gain = isFront ? 1.0 : 0.78;
+        var lum = (0.30 + 1.05 * bands) * radial * beaming * gain;
+        lum += innerGlow * beaming * gain * 0.75;
+        var grain = (((col * 73856093) ^ (row * 19349663)) & 1023) / 1023;
+        lum += (grain - 0.5) * 0.09;
+        if (lum <= 0.035) continue;
+        if (lum > 1.35) lum = 1.35;
+
+        var ci = Math.floor(lum / 1.35 * PLASMA_COLORS.length);
+        if (ci > colorMax) ci = colorMax;
+        var chIdx = Math.floor(lum / 1.35 * rampMax);
+        if (chIdx < 1) chIdx = 1;
+        if (chIdx > rampMax) chIdx = rampMax;
+        if (isFront) {
+          diskFront.push(col | (row << 9) | (ci << 18) | (chIdx << 22));
+        } else {
+          putGlyph(chIdx, ci, col, row);
+        }
+      }
+    }
+  }
+
+  function drawDiskFront() {
+    for (var i = 0; i < diskFront.length; i++) {
+      var p = diskFront[i];
+      putGlyph((p >> 22) & 15, (p >> 18) & 15, p & 511, (p >> 9) & 511);
+    }
+  }
+
+  /* Opaque event horizon + rim glow + lensed photon ring and upper/lower
+     arches, evaluated in one pass over the cells around the shadow. */
+  function drawHoleAndLensing(t) {
+    if (holeR <= 3) return;
+    var cols = grid.cols, rows = grid.rows, cw = grid.cw, ch = grid.ch;
+    var R = holeR, sx = holeX, sy = holeY;
+
+    ctx.beginPath();
+    ctx.arc(sx, sy, R * 0.995, 0, TAU);
+    ctx.fillStyle = "#050508";
+    ctx.fill();
+
+    var maxR = 1.72 * R;
+    var minCol = Math.max(0, Math.floor((sx - maxR) / cw));
+    var maxCol = Math.min(cols - 1, Math.ceil((sx + maxR) / cw));
+    var minRow = Math.max(0, Math.floor((sy - maxR) / ch));
+    var maxRow = Math.min(rows - 1, Math.ceil((sy + maxR) / ch));
+    if (minCol > maxCol || minRow > maxRow) return;
+
+    var rampMax = RAMP.length - 1;
+    var colorMax = PLASMA_COLORS.length - 1;
+    var dirX = -0.44, dirY = -0.60;
+    var dirLen = Math.sqrt(dirX * dirX + dirY * dirY);
+    dirX /= dirLen;
+    dirY /= dirLen;
+
+    for (var row = minRow; row <= maxRow; row++) {
+      var y = (row + 0.5) * ch;
+      var ny = -(y - sy) / R;
+      var ny2 = ny * ny;
+      for (var col = minCol; col <= maxCol; col++) {
+        var x = (col + 0.5) * cw;
+        var nx = (x - sx) / R;
+        var r2 = nx * nx + ny2;
+        if (r2 > 2.9584) continue;
+        var r = Math.sqrt(r2);
+        var lum;
+        if (r < 1) {
+          var rim = smoothstep(0.68, 0.99, r);
+          rim *= rim;
+          var dir = 0.35 + 0.65 * Math.max(0, nx * dirX + ny * dirY);
+          var ang = Math.atan2(ny, nx);
+          var swirl = Math.sin(ang * 3.0 + r * 14.0 - t * 0.16) * 0.5 + 0.5;
+          var inner = smoothstep(0.30, 0.99, r) * (0.07 + 0.15 * swirl);
+          lum = rim * dir * 1.9 + inner;
+          var grain = (((col * 73856093) ^ (row * 19349663)) & 1023) / 1023;
+          lum += (grain - 0.5) * 0.06;
+        } else {
+          if (r > 1.72) continue;
+          var ang2 = Math.atan2(ny, nx);
+          var sinA = ny / r;
+          var top = sinA > 0 ? sinA : 0;
+          var bot = sinA < 0 ? -sinA : 0;
+          var tex = 0.62 + 0.38 * Math.sin(ang2 * 7.0 + r * 9.0 - t * 0.3);
+          var photon = smoothstep(0.975, 1.005, r) * (1.0 - smoothstep(1.045, 1.10, r));
+          var arcTop = smoothstep(1.03, 1.10, r) * (1.0 - smoothstep(1.36, 1.62, r)) * Math.pow(top, 1.15);
+          var arcBot = smoothstep(1.03, 1.09, r) * (1.0 - smoothstep(1.20, 1.40, r)) * Math.pow(bot, 1.8);
+          var leftB = 0.72 + 0.28 * clamp(-Math.cos(ang2), -1, 1);
+          lum = photon * 1.05 * leftB
+            + arcTop * (0.45 + 0.55 * tex) * 1.35 * leftB
+            + arcBot * (0.45 + 0.55 * tex) * 0.82 * leftB;
+          var grain2 = (((col * 73856093) ^ (row * 19349663)) & 1023) / 1023;
+          lum += (grain2 - 0.5) * 0.07;
+        }
+        if (lum <= 0.035) continue;
+        if (lum > 1.35) lum = 1.35;
+
+        var ci = Math.floor(lum / 1.35 * PLASMA_COLORS.length);
+        if (ci > colorMax) ci = colorMax;
+        var chIdx = Math.floor(lum / 1.35 * rampMax);
+        if (chIdx < 1) chIdx = 1;
+        if (chIdx > rampMax) chIdx = rampMax;
+        putGlyph(chIdx, ci, col, row);
+      }
+    }
   }
 
   function draw(t) {
-    if (canvas.width < 2 || canvas.height < 2) return;
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clearDepth(1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.enable(gl.BLEND);
+    if (!ctx || canvas.width < 2 || canvas.height < 2) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.font = grid.font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = 1;
 
     var swayYaw = paused ? 0 : Math.sin(t * 0.13) * 0.14;
     var swayPitch = paused ? 0 : Math.sin(t * 0.085 + 1.1) * 0.028;
     var yaw = parYaw + swayYaw;
     var pitch = clamp(0.07 + parPitch + swayPitch, -0.35, 0.6);
     var cp = Math.cos(pitch);
-    var ex = lookX + Math.sin(yaw) * cp * camR, ey = lookY + Math.sin(pitch) * camR, ez = Math.cos(yaw) * cp * camR;
-    cam[0] = ex; cam[1] = ey; cam[2] = ez;
+    var ex = lookX + Math.sin(yaw) * cp * camR;
+    var ey = lookY + Math.sin(pitch) * camR;
+    var ez = Math.cos(yaw) * cp * camR;
     lookAt(view, [ex, ey, ez], [lookX, lookY, 0], [0, 1, 0]);
-    var byaw = yaw * 0.18, bpitch = pitch * 0.18;
-    var bcp = Math.cos(bpitch);
-    lookAt(bgView, [lookX + Math.sin(byaw) * bcp * camR, lookY + Math.sin(bpitch) * camR, Math.cos(byaw) * bcp * camR], [lookX, lookY, 0], [0, 1, 0]);
     perspective(proj, FOV, aspect, 0.1, 90);
 
-    setSystemModel(planetModel, t * 0.10);
-    setSystemModel(haloModel, 0);
-    setSystemModel(ringModel, 0);
-
-    /* 1. stars */
-    gl.useProgram(progPoint);
-    gl.uniformMatrix4fv(U.point.proj, false, proj);
-    gl.uniformMatrix4fv(U.point.view, false, view);
-    gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.scale, renderScale);
-    gl.uniform1f(U.point.twinkle, 1);
-    gl.uniform1f(U.point.fade, 1);
-    gl.disable(gl.CULL_FACE);
-    gl.depthMask(false);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    bindAttrib(0, starPosBuf, 3);
-    bindAttrib(1, starColBuf, 4);
-    bindAttrib(2, starSizeBuf, 1);
-    gl.drawArrays(gl.POINTS, 0, starTotal);
-
-    /* 2. planet */
-    gl.useProgram(progPlanet);
-    gl.uniformMatrix4fv(U.planet.proj, false, proj);
-    gl.uniformMatrix4fv(U.planet.view, false, view);
-    gl.uniformMatrix4fv(U.planet.model, false, planetModel);
-    gl.uniform3fv(U.planet.cam, cam);
-    gl.uniform1f(U.planet.time, t);
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    bindAttrib(0, planetPosBuf, 3);
-    bindAttrib(1, planetNorBuf, 3);
-    gl.disableVertexAttribArray(2);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, planetIdxBuf);
-    gl.drawElements(gl.TRIANGLES, planetGeo.count, gl.UNSIGNED_SHORT, 0);
-
-    /* 3. atmosphere halo */
-    gl.useProgram(progHalo);
-    gl.uniformMatrix4fv(U.halo.proj, false, proj);
-    gl.uniformMatrix4fv(U.halo.view, false, view);
-    gl.uniformMatrix4fv(U.halo.model, false, haloModel);
-    gl.uniform3fv(U.halo.cam, cam);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.depthMask(false);
-    gl.cullFace(gl.FRONT);
-    bindAttrib(0, haloPosBuf, 3);
-    bindAttrib(1, haloNorBuf, 3);
-    gl.disableVertexAttribArray(2);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, haloIdxBuf);
-    gl.drawElements(gl.TRIANGLES, haloGeo.count, gl.UNSIGNED_SHORT, 0);
-
-    /* 4. rings (additive glow, clean violet bands) */
-    gl.useProgram(progRing);
-    gl.uniformMatrix4fv(U.ring.proj, false, proj);
-    gl.uniformMatrix4fv(U.ring.view, false, view);
-    gl.uniformMatrix4fv(U.ring.model, false, ringModel);
-    gl.uniform1f(U.ring.fade, pose.fade);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.disable(gl.CULL_FACE);
-    gl.depthMask(false);
-    bindAttrib(0, ringPosBuf, 3);
-    bindAttrib(1, ringRBuf, 1);
-    gl.disableVertexAttribArray(2);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ringIdxBuf);
-    gl.drawElements(gl.TRIANGLES, ringGeo.count, gl.UNSIGNED_SHORT, 0);
-
-    /* 5. dust orbiting in the ring */
-    updateDynamic(t);
-    gl.useProgram(progPoint);
-    gl.uniformMatrix4fv(U.point.proj, false, proj);
-    gl.uniformMatrix4fv(U.point.view, false, view);
-    gl.uniform1f(U.point.time, t);
-    gl.uniform1f(U.point.scale, renderScale);
-    gl.uniform1f(U.point.twinkle, 0);
-    gl.uniform1f(U.point.fade, pose.fade);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.depthMask(false);
-    bindAttrib(0, dynPosBuf, 3);
-    bindAttrib(1, dynColBuf, 4);
-    bindAttrib(2, dynSizeBuf, 1);
-    gl.drawArrays(gl.POINTS, 0, DYN_TOTAL);
-
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    syncCallouts();
+    ensureAtlas();
+    drawStars(t);
+    if (updateHole()) {
+      drawDiskPass(t);
+      drawHoleAndLensing(t);
+      drawDiskFront();
+    }
   }
 
   /* ---------- framing + sizing ---------- */
+  function setupGrid() {
+    var cw = viewW < 640 ? 7 : (viewW < 1600 ? 8 : 9);
+    var ch = Math.round(cw * 1.38);
+    grid.cw = cw;
+    grid.ch = ch;
+    grid.cols = Math.ceil(viewW / cw);
+    grid.rows = Math.ceil(viewH / ch);
+    grid.font = "600 " + Math.max(8, Math.round(ch * 0.94)) + "px 'Geist Mono', 'Cascadia Mono', Consolas, monospace";
+  }
   function resize() {
-    var vw = Math.max(320, window.innerWidth || 1280);
-    var vh = Math.max(320, window.innerHeight || 720);
-    aspect = vw / vh;
+    viewW = Math.max(320, window.innerWidth || 1280);
+    viewH = Math.max(320, window.innerHeight || 720);
+    aspect = viewW / viewH;
     camR = 8.0;
     lookX = 0;
     lookY = 0;
     fitScale = aspect > 1.15 ? 1 : 0.62;
     fitX = aspect > 1.15 ? 1 : 0;
-    var scale = TIERS[tier].scale;
-    var bw = Math.round(vw * scale);
-    if (bw > MAX_BUFFER_W) { scale = scale * (MAX_BUFFER_W / bw); bw = MAX_BUFFER_W; }
-    renderScale = scale;
-    var bh = Math.max(2, Math.round(vh * scale));
+    dpr = 1;
+    var bw = Math.round(viewW * dpr);
+    var bh = Math.round(viewH * dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw;
       canvas.height = bh;
     }
+    setupGrid();
     updateScrollTarget();
     if (!running) draw(paused ? currentT : (nowMs() - t0) / 1000);
   }
 
-  function applyTier() {
-    if (tier > 0) {
-      frameAcc = 0;
-      frameCount = 0;
-      warmup = 0;
-    }
-    resize();
-  }
-
   /* ---------- scroll-driven pose ---------- */
   var story = document.getElementById("story");
+  var scrollCue = document.querySelector(".scroll-cue");
   var callouts = Array.prototype.slice.call(document.querySelectorAll(".callout"));
-  var pins = Array.prototype.slice.call(document.querySelectorAll(".co-pin"));
-  var wires = Array.prototype.slice.call(document.querySelectorAll(".co-wire"));
-  var wireBase = [], wireFlow = [], wireDot = [];
-  for (var wi = 0; wi < wires.length; wi++) {
-    wireBase.push(wires[wi].querySelector(".co-wire-base"));
-    wireFlow.push(wires[wi].querySelector(".co-wire-flow"));
-    wireDot.push(wires[wi].querySelector(".co-wire-dot"));
-  }
-  /* unit directions from the planet centre to the four surface pins
-     (front-facing quadrant points on the sphere) */
-  var ANCHOR_DIRS = [];
-  var anchorDefs = [[-0.62, 0.50, 0.60], [0.62, 0.50, 0.60], [0.62, -0.50, 0.60], [-0.62, -0.50, 0.60]];
-  for (var ai = 0; ai < anchorDefs.length; ai++) {
-    var ad = anchorDefs[ai], al = Math.sqrt(ad[0] * ad[0] + ad[1] * ad[1] + ad[2] * ad[2]);
-    ANCHOR_DIRS.push([ad[0] / al, ad[1] / al, ad[2] / al]);
-  }
   var cardRects = [], calloutOn = [], storyVisible = false;
   function measureCards() {
     for (var i = 0; i < callouts.length; i++) {
@@ -633,18 +512,37 @@
     if (!story) { targetPose = poseAt(0.5); return; }
     var r = story.getBoundingClientRect();
     var vh = window.innerHeight || 720;
+    var scrollY = window.scrollY || window.pageYOffset || 0;
+    var storyTop = r.top + scrollY;
+    var heroSpan = Math.max(1, storyTop);
     var span = Math.max(1, r.height - vh);
-    var p = clamp(-r.top / span, 0, 1);
-    targetPose = poseAt(p);
+    var pre = clamp(scrollY / heroSpan, 0, 1);
+    var p = clamp((scrollY - storyTop) / span, 0, 1);
+    if (scrollCue) scrollCue.style.opacity = String(clamp(1 - pre * 2.4, 0, 1));
     storyVisible = r.bottom > 0 && r.top < vh;
     if (storyVisible) measureCards();
+
+    /* Smooth approach through the hero: scale up and rise toward the story
+       pose so the empty middle becomes a continuous zoom-in. */
+    var start = poseAt(0);
+    if (pre < 1) {
+      var e = sstep(pre);
+      targetPose = {
+        scale: HERO_POSE.scale + (start.scale - HERO_POSE.scale) * e,
+        x: HERO_POSE.x + (start.x - HERO_POSE.x) * e,
+        y: HERO_POSE.y + (start.y - HERO_POSE.y) * e,
+        rot: HERO_POSE.rot + (start.rot - HERO_POSE.rot) * e,
+        tilt: HERO_POSE.tilt + (start.tilt - HERO_POSE.tilt) * e,
+        fade: HERO_POSE.fade + (start.fade - HERO_POSE.fade) * e
+      };
+    } else {
+      targetPose = poseAt(p);
+    }
     for (var i = 0; i < callouts.length; i++) {
       var at = parseFloat(callouts[i].getAttribute("data-at") || "0");
       var on = p >= at;
       calloutOn[i] = on;
       callouts[i].classList.toggle("on", on);
-      if (pins[i]) pins[i].classList.toggle("on", on);
-      if (wires[i]) wires[i].classList.toggle("on", on);
     }
   }
   function snapPose() {
@@ -656,74 +554,13 @@
     pose.fade = targetPose.fade;
   }
 
-  /* project the surface pins to screen space and draw the wires from each pin
-     to its card. A pin is a 3D point on the front of the planet sphere, so it
-     moves and scales with the planet as it scrolls. */
-  function syncCallouts() {
-    if (!storyVisible || !callouts.length || window.innerWidth <= 960) return;
-    var vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
-    var prad = PLANET_R * 1.01 * pose.scale * fitScale;
-    var pcx = pose.x * fitX, pcy = pose.y * fitScale;
-    for (var i = 0; i < callouts.length; i++) {
-      if (!calloutOn[i]) continue;
-      var a = ANCHOR_DIRS[i] || ANCHOR_DIRS[0];
-      var wx = pcx + a[0] * prad;
-      var wy = pcy + a[1] * prad;
-      var wz = a[2] * prad;
-      var vx = view[0] * wx + view[4] * wy + view[8] * wz + view[12];
-      var vy = view[1] * wx + view[5] * wy + view[9] * wz + view[13];
-      var vz = view[2] * wx + view[6] * wy + view[10] * wz + view[14];
-      var cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12];
-      var cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13];
-      var cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15];
-      if (cw <= 0.0001) continue;
-      var ax = (cx / cw * 0.5 + 0.5) * vw;
-      var ay = (1 - (cy / cw * 0.5 + 0.5)) * vh;
-      if (pins[i]) pins[i].style.transform = "translate3d(" + (ax - 6).toFixed(1) + "px," + (ay - 6).toFixed(1) + "px,0)";
-      var rc = cardRects[i];
-      if (!rc) continue;
-      var leftCard = i === 0 || i === 3;
-      var bx, by;
-      if (leftCard) { bx = rc.right + 4; by = clamp(ay, rc.top + 30, rc.bottom - 26); }
-      else { bx = rc.left - 4; by = clamp(ay, rc.top + 30, rc.bottom - 26); }
-      var dx = bx - ax;
-      var dir = dx >= 0 ? 1 : -1;
-      var p1x = ax, p1y = ay + (by - ay) * 0.55;
-      var p2x = bx - dir * Math.max(36, Math.abs(dx) * 0.45);
-      var d = "M" + ax.toFixed(1) + " " + ay.toFixed(1) +
-        "C" + p1x.toFixed(1) + " " + p1y.toFixed(1) + "," +
-        p2x.toFixed(1) + " " + by.toFixed(1) + "," +
-        bx.toFixed(1) + " " + by.toFixed(1);
-      if (wireBase[i]) wireBase[i].setAttribute("d", d);
-      if (wireFlow[i]) wireFlow[i].setAttribute("d", d);
-      if (wireDot[i]) { wireDot[i].setAttribute("cx", bx.toFixed(1)); wireDot[i].setAttribute("cy", by.toFixed(1)); }
-    }
-  }
-
   /* ---------- loop ---------- */
   function frame(now) {
     raf = 0;
     if (!running) return;
     var dt = (now - (lastNow || now)) / 1000;
     lastNow = now;
-    if (dt > 0.001 && dt < 0.25) {
-      if (warmup < 20) {
-        warmup++;
-      } else {
-        frameAcc += dt;
-        frameCount++;
-        if (frameCount >= 48) {
-          var avg = frameAcc / frameCount;
-          frameAcc = 0;
-          frameCount = 0;
-          if (avg > 0.027 && tier < TIERS.length - 1) {
-            tier++;
-            applyTier();
-          }
-        }
-      }
-    }
-    var minGap = 1000 / TIERS[tier].fps - 1.5;
+    var minGap = 1000 / 30 - 1.5;
     if (now - lastDraw < minGap) {
       raf = requestAnimationFrame(frame);
       return;
@@ -805,12 +642,6 @@
   }, { passive: true });
 
   /* ---------- lifecycle ---------- */
-  canvas.addEventListener("webglcontextlost", function (e) {
-    e.preventDefault();
-    stop();
-    fallback();
-  }, false);
-
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) stop();
     else if (!paused) start();
@@ -818,6 +649,13 @@
 
   if (toggle) {
     toggle.addEventListener("click", function () { setPaused(!paused, true); });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      atlas = null;
+      atlasKey = "";
+      if (!running) draw(paused ? currentT : 0);
+    });
   }
 
   var stored = null;
